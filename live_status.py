@@ -2,7 +2,8 @@
 import copy, json, threading, time, urllib.parse
 try:
     import websocket
-    websocket.setdefaulttimeout(8)
+    # Wi-Fi printers stall for several seconds at a time; a short timeout turned every stall into a reconnect.
+    websocket.setdefaulttimeout(25)
 except ImportError:
     websocket = None
 
@@ -75,6 +76,8 @@ class PrinterFeed:
                 url = self.printer['url'].replace('http://','ws://',1).replace('https://','wss://',1)+'/websocket'
                 headers = ['X-Api-Key: '+self.printer['api_key']] if self.printer.get('api_key') else []
                 def opened(ws):
+                    # Name this client in the printer's Moonraker log and connection list.
+                    ws.send(json.dumps({'jsonrpc':'2.0','id':2,'method':'server.connection.identify','params':{'client_name':'Print Center','version':'1.0','type':'other','url':'https://github.com/Natthabhat/Print-Center'}}))
                     ws.send(json.dumps({'jsonrpc':'2.0','id':1,'method':'printer.objects.subscribe','params':{'objects':wanted}}))
                 def message(ws, raw):
                     value = json.loads(raw)
@@ -92,9 +95,11 @@ class PrinterFeed:
                         self.publish(error='Klipper is reconnecting',mode='connecting')
                         ws.close()
                     elif value.get('method') == 'notify_filelist_changed':
-                        self.invalidate(files=True)
+                        # Drop only what changed, so thumbnails of other files stay cached.
+                        change = (value.get('params') or [{}])[0]
+                        self.invalidate(files=change if isinstance(change, dict) else True)
                 self.socket = websocket.WebSocketApp(url,header=headers,on_open=opened,on_message=message)
-                self.socket.run_forever(ping_interval=20,ping_timeout=8,suppress_origin=True)
+                self.socket.run_forever(ping_interval=30,ping_timeout=20,suppress_origin=True)
                 if self.stop.is_set(): return
                 raise RuntimeError('Printer live connection disconnected')
             except Exception as error:

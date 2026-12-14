@@ -282,10 +282,13 @@ def printer_files(refresh=False):
     with LOCK:
         guard=FILE_LIST_LOCKS.setdefault(key,threading.Lock())
         cached=FILE_LISTS.get(key)
-    if not refresh and cached and time.monotonic()-cached[0]<30:return cached[1]
+    # Each listing makes Moonraker rescan the SD card. With a live connection, change notices clear
+    # this cache, so the list only needs an occasional safety refresh.
+    ttl=600 if getattr(feed_for(printer),'mode','')=='websocket' else 60
+    if not refresh and cached and time.monotonic()-cached[0]<ttl:return cached[1]
     with guard:
         with LOCK:cached=FILE_LISTS.get(key)
-        if not refresh and cached and time.monotonic()-cached[0]<30:return cached[1]
+        if not refresh and cached and time.monotonic()-cached[0]<ttl:return cached[1]
         value=api('/server/files/list?root=gcodes', timeout=FILE_LIST_TIMEOUT)
         with LOCK:FILE_LISTS[key]=(time.monotonic(),value)
         return value
@@ -331,7 +334,8 @@ def thumbnail(filename, plate=''):
     key = (p['id'], filename, str(plate))
     with LOCK:
         cached = IMAGE_CACHE.get(key)
-    if cached and time.monotonic() - cached[0] < 300:
+    # Thumbnails only change with the file, and file changes clear this entry.
+    if cached and time.monotonic() - cached[0] < 6 * 3600:
         return cached[1:]
     headers = {'X-Api-Key': p['api_key']} if p.get('api_key') else {}
     thumbs = metadata(filename).get('thumbnails', [])
@@ -481,11 +485,21 @@ def feed_for(printer):
                 with LOCK:
                     if not files: HEATER_CONFIG.pop((printer['id'],printer['url']),None)
                     else:
+                        for key in list(FILE_LISTS):
+                            if key[0] == printer['id']: FILE_LISTS.pop(key,None)
+                        # A change notice names the file; keep every other file's metadata and thumbnail.
+                        changed = changed_paths(files)
                         for cache in (CACHE,IMAGE_CACHE):
                             for item in list(cache):
-                                if item[0] == printer['id']: cache.pop(item,None)
+                                if item[0] == printer['id'] and (changed is None or (len(item)>1 and isinstance(item[1],str) and (item[1] in changed or any(item[1].startswith(d+'/') for d in changed)))): cache.pop(item,None)
             FEEDS[key] = PrinterFeed(printer,read,config,invalidate)
         return FEEDS[key]
+
+def changed_paths(change):
+    """Paths named by a Moonraker file change notice, or None to clear everything."""
+    if not isinstance(change, dict) or change.get('action') in ('create_dir','delete_dir','move_dir','root_update'): return None
+    paths = {x.get('path') for x in (change.get('item'), change.get('source_item')) if isinstance(x, dict) and isinstance(x.get('path'), str)}
+    return paths or None
 
 def feed_payload(printer, wait=False):
     feed = feed_for(printer)
@@ -1046,7 +1060,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/thumbnail':
                 filename = query.get('filename', [''])[0]
                 image, kind = thumbnail(filename, query.get('plate', [''])[0])
-                self.reply(image, kind=kind,headers={'Cache-Control':'private, max-age=60'})
+                self.reply(image, kind=kind,headers={'Cache-Control':'private, max-age=600'})
             elif path in ('/camera/stream', '/camera/snapshot'):
                 monitor=cached_camera(dict(CURRENT.printer))
                 frame=monitor.snapshot()
