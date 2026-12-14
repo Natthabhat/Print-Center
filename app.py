@@ -501,11 +501,61 @@ def changed_paths(change):
     paths = {x.get('path') for x in (change.get('item'), change.get('source_item')) if isinstance(x, dict) and isinstance(x.get('path'), str)}
     return paths or None
 
+def print_eta(stats, sd, meta):
+    """Seconds left in a Klipper print: the slicer's estimate for the part not yet printed,
+    shifting toward the measured rate as the print goes on (early layers run slower)."""
+    if not isinstance(stats, dict) or stats.get('state') not in ('printing','paused'): return None
+    meta = meta if isinstance(meta, dict) else {}
+    sd = sd if isinstance(sd, dict) else {}
+    estimate = meta.get('estimated_time')
+    progress = sd.get('progress')
+    start, end, position = meta.get('gcode_start_byte'), meta.get('gcode_end_byte'), sd.get('file_position')
+    if all(isinstance(x,(int,float)) for x in (start,end,position)) and end > start:
+        progress = (position-start)/(end-start)
+    if not isinstance(progress,(int,float)): return None
+    progress = min(1.0, max(0.0, progress))
+    duration = stats.get('print_duration') or 0
+    measured = duration*(1-progress)/progress if progress > .02 and duration > 0 else None
+    if not isinstance(estimate,(int,float)) or estimate <= 0: return measured
+    planned = estimate*(1-progress)
+    if measured is None: return planned
+    weight = progress*progress
+    return planned*(1-weight) + measured*weight
+
+ESTIMATES = {}
+
+def slicer_meta(printer, filename):
+    """The print file's slicer metadata, fetched once in the background so status replies never wait."""
+    key = (printer['id'], filename)
+    with LOCK:
+        item = ESTIMATES.get(key)
+        if item and (item[1] is not None or time.monotonic()-item[0] < 60): return item[1]
+        ESTIMATES[key] = (time.monotonic(), item[1] if item else None)
+        if len(ESTIMATES) > 200: ESTIMATES.pop(next(iter(ESTIMATES)))
+    def fetch():
+        try:
+            CURRENT.printer = printer
+            value = metadata(filename)
+        except Exception: value = None
+        with LOCK: ESTIMATES[key] = (time.monotonic(), value if isinstance(value, dict) else None)
+    threading.Thread(target=fetch, daemon=True).start()
+    return None
+
+def with_eta(printer, status):
+    stats = status.get('print_stats')
+    if printer_profile(printer)=='bambu-x2d' or not isinstance(stats, dict) or not stats.get('filename') or stats.get('state') not in ('printing','paused'): return status
+    if isinstance(stats.get('remaining_time'),(int,float)): return status
+    left = print_eta(stats, status.get('virtual_sdcard'), slicer_meta(printer, stats['filename']))
+    if left is None: return status
+    status = dict(status); status['print_stats'] = dict(stats, remaining_time=round(left))
+    return status
+
 def feed_payload(printer, wait=False):
     feed = feed_for(printer)
     if wait: feed.ready.wait(4)
     version,status,config,error,mode = feed.snapshot()
     if error: return version, {'error':error,'offline':True,'printer_id':printer['id']}
+    status = with_eta(printer, status)
     rows = temperature_rows(status,config)
     if printer_profile(printer)=='bambu-x2d':
         for row in rows:
