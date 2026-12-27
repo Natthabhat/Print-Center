@@ -1,0 +1,28 @@
+# OrcaSlicer runs here with no network: it only reads uploaded models and writes G-code.
+FROM ubuntu:24.04 AS fetch
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+ARG ORCA=2.5.4
+ARG ORCA_SHA256=aea86c5739040cec064a9e39b60ed3ac2eaa9e8955d2f5a72a2dc021cb91f594
+WORKDIR /opt
+RUN curl -fsSL -o orca.AppImage https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v${ORCA}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${ORCA}.AppImage \
+ && echo "${ORCA_SHA256}  orca.AppImage" | sha256sum -c - \
+ && chmod +x orca.AppImage && ./orca.AppImage --appimage-extract >/dev/null && mv squashfs-root orca && rm orca.AppImage && chmod -R a+rX orca
+
+FROM ubuntu:24.04 AS build
+RUN apt-get update && apt-get install -y --no-install-recommends g++ libocct-data-exchange-dev libocct-modeling-algorithms-dev && rm -rf /var/lib/apt/lists/*
+COPY step2stl.cpp /src/
+RUN g++ -O2 -std=c++17 -I/usr/include/opencascade /src/step2stl.cpp -o /src/step2stl \
+    -lTKSTEP -lTKSTEPBase -lTKSTEPAttr -lTKSTEP209 -lTKXSBase -lTKMesh -lTKShHealing -lTKTopAlgo -lTKBRep -lTKGeomBase -lTKGeomAlgo -lTKG3d -lTKG2d -lTKMath -lTKernel
+
+FROM ubuntu:24.04
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp XDG_RUNTIME_DIR=/tmp
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-numpy python3-pil xvfb xauth \
+    libgtk-3-0t64 libwebkit2gtk-4.1-0 libglu1-mesa libegl1 libgl1 libgl1-mesa-dri libosmesa6 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
+    libsecret-1-0 libsm6 libxxf86vm1 libspdlog1.12 libocct-data-exchange-7.6t64 fonts-dejavu-core locales \
+ && locale-gen en_US.UTF-8 && rm -rf /var/lib/apt/lists/*
+COPY --from=fetch /opt/orca /opt/orca
+COPY --from=build /src/step2stl /usr/local/bin/step2stl
+WORKDIR /app
+COPY worker.py meshes.py toolpaths.py presets.json.gz ./
+USER 1000:1000
+CMD ["python3", "worker.py"]

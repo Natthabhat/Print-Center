@@ -16,6 +16,30 @@ def plate_filaments(xml, plate):
         if rows: return sorted(rows,key=lambda r:r['tool'])
     raise ValueError('Could not identify the selected plate’s filaments. Re-export this sliced plate from Qidi Studio.')
 
+SETTINGS = ('enable_box','auto_read_rfid','auto_init_detect','auto_reload_detect')
+
+def adapt_box(status):
+    """Present the box format of newer Qidi firmware the way the rest of Print Center reads it.
+
+    It moved the connection, slot materials and sensors out of multi_color_controller's "hardware" and
+    "slots" and into box_extras. Starting a print still uses the same enable_box and value_tN variables.
+    """
+    box, extras = status.get('multi_color_controller'), status.get('box_extras')
+    if not isinstance(box,dict) or not isinstance(extras,dict) or 'hardware' in box or not isinstance(extras.get('boxes'),list): return status
+    raw, operation, boxes = box.get('box') or {}, box.get('operation') or {}, extras['boxes']
+    count = min(4,int(box.get('box_count') or raw.get('box_count') or 0),len(boxes))
+    def material(row):
+        colors = row.get('color_rgb_str') or []
+        return {'color':colors[0] if colors else None,'vendor':row.get('vendor_str') or '','filament':{'type':row.get('filament_type') or '','filament':row.get('filament_str') or ''}}
+    materials = {f'slot{index*4+row["index"]}':material(row) for index,item in enumerate(boxes[:count]) for row in item.get('filament_info') or [] if row.get('index') in range(4)}
+    external = (box.get('extra') or {}).get('filament_info')
+    if external: materials['slot16'] = material(external)
+    in_head = bool(box.get('extruder_limit_state'))
+    return {**status,
+        'multi_color_controller':{**box,'hardware':{'connected':count>0 and any(item.get('is_online') for item in boxes[:count]),'box_count':count,'view_only':True},
+            'slots':{'materials':materials,'last_loaded':extras.get('loaded_slot') or raw.get('loaded_slot')},'extruder':{'loaded':in_head},'config':{key:box.get(key) for key in SETTINGS}},
+        'box_extras':{**extras,'b_endstop_state':raw.get('b_endstop_state'),'e_endstop_state':int(in_head),'box_button_state':operation.get('box_button_state',0)}}
+
 def mapping_script(data, status, filaments):
     box = status.get('multi_color_controller',{})
     if not box.get('hardware',{}).get('connected'): raise ValueError('Multimaterial box is disconnected')
@@ -67,6 +91,7 @@ def box_script(data, status, catalog):
         if key not in ('enable_box','auto_read_rfid','auto_init_detect','auto_reload_detect') or type(data.get('value')) is not int or data['value'] not in (0,1):
             raise ValueError('Invalid box setting')
         return f'SAVE_VARIABLE VARIABLE={key} VALUE={data["value"]}'
+    if box['hardware'].get('view_only'): raise ValueError('This printer’s new firmware uses different box commands. Use the printer screen to load, unload or edit filament.')
     slot = data.get('slot')
     count = min(4,max(0,int(box['hardware'].get('box_count',0)))) * 4
     if type(slot) is not int or not (0 <= slot < count or slot == 16):

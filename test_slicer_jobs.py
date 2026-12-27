@@ -1,0 +1,133 @@
+import copy, io, json, pathlib, tempfile, time, unittest
+import u1_filament
+from box_control import adapt_box, box_script, mapping_script
+from slicer_jobs import Slicer, printer_slots, spare_slots
+
+IDENTITY = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+PRINTER = {'id': 'p1', 'name': 'Q2 1'}
+
+
+def new_box():
+    """Status in the shape newer Qidi firmware reports."""
+    def info(n, kind, color): return {'index': n, 'vendor_str': 'Generic', 'filament_str': kind, 'filament_type': kind, 'color_rgb_str': [color]}
+    return {'webhooks': {'state': 'ready'}, 'print_stats': {'state': 'standby'},
+            'multi_color_controller': {'box_count': 1, 'enable_box': 1, 'extruder_limit_state': 1, 'box': {'b_endstop_state': 0}, 'operation': {'operate_state': 0},
+                                       'extra': {'filament_info': {'filament_str': 'PLA Basic', 'filament_type': 'PLA', 'color_rgb_str': '', 'vendor_str': 'QIDI'}}},
+            'box_extras': {'loaded_slot': 'slot2', 'boxes': [{'is_online': 1, 'filament_info': [info(0, 'PETG', '#E2DFCD'), info(1, 'PETG', '#1714B0'), info(2, 'PLA', '#FAFAFA'), info(3, 'PETG', '#060606')]}, {'is_online': 0, 'filament_info': [info(0, 'PLA', '#FFFFFF')]}]},
+            **{'box_stepper slot%d' % n: {'runout_button': 0 if n != 3 else 1} for n in range(4)}}
+
+
+class BoxFormatTests(unittest.TestCase):
+    def test_new_firmware_is_adapted(self):
+        status = new_box(); before = copy.deepcopy(status); value = adapt_box(status); box = value['multi_color_controller']
+        self.assertEqual(status, before)
+        self.assertEqual(box['hardware'], {'connected': True, 'box_count': 1, 'view_only': True})
+        self.assertEqual(box['slots']['materials']['slot1'], {'color': '#1714B0', 'vendor': 'Generic', 'filament': {'type': 'PETG', 'filament': 'PETG'}})
+        self.assertNotIn('slot4', box['slots']['materials'])
+        self.assertEqual(box['slots']['last_loaded'], 'slot2')
+
+    def test_old_firmware_is_untouched(self):
+        status = {'multi_color_controller': {'hardware': {'connected': True}}, 'box_extras': {'boxes': []}}
+        self.assertIs(adapt_box(status), status)
+        self.assertEqual(adapt_box({}), {})
+
+    def test_mapped_start_works_but_box_commands_are_refused(self):
+        status = adapt_box(new_box())
+        script = mapping_script({'use_box': True, 'mapping': {'0': 1}}, status, [{'tool': 0, 'type': 'PETG'}])
+        self.assertIn("value_t0 VALUE=\"'slot1'\"", script)
+        with self.assertRaises(ValueError): box_script({'mode': 'load', 'slot': 0}, status, {})
+
+    def test_slots(self):
+        rows = printer_slots('qidi-q2', adapt_box(new_box()))
+        self.assertEqual([(r['label'], r['material'], r['loaded']) for r in rows], [('A1', 'PETG', True), ('A2', 'PETG', True), ('A3', 'PLA', True), ('A4', 'PETG', False), ('Ext', '', True)])
+
+
+class U1Tests(unittest.TestCase):
+    def test_start_script_checks_what_is_loaded(self):
+        rows = [{'index': n, 'name': 'T%d' % (n + 1), 'material': 'PETG' if n else '', 'color': '#FFFFFF'} for n in range(4)]
+        original, busy = u1_filament.slots, u1_filament.printer_busy
+        u1_filament.slots, u1_filament.printer_busy = lambda s: rows, lambda s: False
+        try:
+            script = u1_filament.start_script([{'slot': 2, 'material': 'PETG', 'color': '#FFFFFF'}, {'slot': 1, 'material': 'PETG', 'color': '#FFFFFF'}], {})
+            self.assertIn('CONFIG_EXTRUDER=3 MAP_EXTRUDER=3', script); self.assertTrue(script.endswith('EXTRUDERS=1,2'))
+            for bad in ([], [{'slot': 0, 'material': 'PETG', 'color': '#FFFFFF'}], [{'slot': 1, 'material': 'PLA', 'color': '#FFFFFF'}], [{'slot': 1, 'material': 'PETG', 'color': '#000000'}], [{'slot': 1, 'material': 'PETG', 'color': '#FFFFFF'}] * 2, [{'slot': '1\nM112'}]):
+                with self.assertRaises(ValueError): u1_filament.start_script(bad, {})
+        finally: u1_filament.slots, u1_filament.printer_busy = original, busy
+
+
+class SlicerTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(); self.addCleanup(self.temporary.cleanup)
+        self.slicer = Slicer(self.temporary.name)
+        self.key = self.slicer.add(None, 'my part.stl', io.BytesIO(b'solid'), 5)['project']
+        self.folder = pathlib.Path(self.temporary.name) / 'slicer' / self.key
+        part = lambda c, groups: {'color': c, 'subtype': 'normal_part', 'groups': groups}
+        (self.folder / 'model.json').write_text(json.dumps({'seq': 1, 'colors': [], 'objects': [{'id': 1, 'parts': [part(1, [[1, 0, 3], [2, 3, 3]])]}]}))
+        self.slots = printer_slots('qidi-q2', adapt_box(new_box()))
+        presets = self.slicer.catalog('qidi-q2')['filaments']
+        petg, pla = (next(f['id'] for f in presets if f['type'] == kind) for kind in ('PETG', 'PLA'))
+        self.pla = pla
+        self.data = {'process': self.slicer.catalog('qidi-q2')['default_process'], 'plate': 'High Temp Plate', 'settings': {'infill': 15, 'pattern': 'grid', 'walls': 2, 'support': 'tree', 'brim': 'auto', 'plate_only': True},
+                     'objects': [{'id': 1, 'matrix': IDENTITY, 'copies': 2}], 'colors': {'1': 1, '2': 0}, 'filaments': {'0': petg, '1': petg, '2': pla}}
+
+    def run_slice(self, **changes): return self.slicer.slice(self.key, {**self.data, **changes}, 'qidi-q2', PRINTER, self.slots)
+
+    def finish(self):
+        job = json.loads((self.folder / 'job.json').read_text())
+        (self.folder / 'print.gcode.3mf').write_bytes(b'data')
+        (self.folder / 'state.json').write_text(json.dumps({'seq': job['seq'], 'kind': 'slice', 'state': 'done', 'result': {'file': 'print.gcode.3mf'}}))
+
+    def test_slice_job_maps_colours_to_slots(self):
+        self.assertEqual(self.run_slice()['job']['state'], 'queued')
+        job = json.loads((self.folder / 'job.json').read_text())
+        self.assertEqual(job['colors'], {'1': 1, '2': 0}); self.assertEqual(len(job['filaments']), 2)
+        self.assertEqual(job['settings']['support_type'], 'tree(auto)'); self.assertEqual(job['settings']['support_on_build_plate_only'], '1')
+        self.assertEqual([(s['slot'], s['tool'], s['color']) for s in self.slicer.state(self.key)['plan']['slots']], [(0, 0, '#E2DFCD'), (1, 1, '#1714B0')])
+
+    def test_bad_choices_are_refused(self):
+        bad = [{'colors': {'1': 3, '2': 0}}, {'colors': {'1': 1}}, {'colors': {'1': 16, '2': 0}}, {'filaments': {}}, {'colors': {'1': 2, '2': 2}, 'filaments': {'2': self.data['filaments']['0']}},
+               {'process': '../x'}, {'plate': 'x'}, {'objects': []}, {'objects': [{'id': 1, 'matrix': [[0, 0, 0]] * 3, 'copies': 1}]}, {'objects': [{'id': 1, 'matrix': [[float('nan'), 0, 0], [0, 1, 0], [0, 0, 1]], 'copies': 1}]},
+               {'objects': [{'id': 1, 'matrix': IDENTITY, 'copies': 51}]}, {'objects': [{'id': 9, 'matrix': IDENTITY, 'copies': 1}]}, {'settings': {**self.data['settings'], 'infill': '15'}}, {'settings': {**self.data['settings'], 'pattern': 'x;y'}}]
+        for changes in bad:
+            with self.subTest(changes), self.assertRaises(ValueError): self.run_slice(**changes)
+
+    def test_external_spool_is_filament_zero(self):
+        self.run_slice(colors={'1': 16, '2': 16}, filaments={'16': self.pla})
+        job = json.loads((self.folder / 'job.json').read_text())
+        self.assertEqual(job['colors'], {'1': 0, '2': 0}); self.assertEqual(len(job['filaments']), 1); self.assertTrue(self.slicer.state(self.key)['plan']['external'])
+
+    def test_offline_slots_accept_any_material(self):
+        self.slicer.slice(self.key, {**self.data, 'filaments': {'0': self.pla, '1': self.pla}}, 'qidi-q2', PRINTER, spare_slots())
+
+    def test_result_needs_the_latest_slice(self):
+        with self.assertRaises(ValueError): self.slicer.result(self.key)
+        self.run_slice(); self.finish()
+        self.assertEqual(self.slicer.result(self.key)[1], 'my part.gcode.3mf')
+        self.run_slice()
+        with self.assertRaises(ValueError): self.slicer.result(self.key)
+
+    def test_send_runs_once_in_the_background(self):
+        self.run_slice(); self.finish(); seen = []
+        def upload(source, length, name): seen.append((source.read(), length, name)); return {'filename': name}
+        self.slicer.send(self.key, upload)
+        for _ in range(100):
+            if self.slicer.state(self.key)['send']['state'] != 'sending': break
+            time.sleep(.01)
+        self.assertEqual(self.slicer.state(self.key)['send']['filename'], 'my part.gcode.3mf'); self.assertEqual(seen, [(b'data', 4, 'my part.gcode.3mf')])
+
+    def test_names_and_projects_are_checked(self):
+        for name in ('a.exe', '../a.stl', '.a.stl', 'a\n.stl', ''):
+            with self.subTest(name), self.assertRaises(ValueError): self.slicer.source_name(name)
+        for key in ('', '../..', 'f' * 32, None):
+            with self.subTest(key), self.assertRaises(ValueError): self.slicer.folder(key)
+        self.assertEqual(self.slicer.print_name('ฝา #1/2;x', '.gcode'), 'ฝา _1_2_x.gcode')
+        self.assertLessEqual(len(self.slicer.print_name('ฝ' * 200, '.gcode').encode()), 150)
+
+    def test_every_slot_gets_a_matching_preset(self):
+        for profile in ('qidi-q2', 'snapmaker-u1', 'bambu-x2d'):
+            for kind in ('PLA', 'PETG'):
+                preset = self.slicer.suggest(profile, {'material': kind, 'name': kind, 'vendor': 'Generic'})
+                self.assertEqual(next(f['type'] for f in self.slicer.catalog(profile)['filaments'] if f['id'] == preset), kind)
+
+
+if __name__ == '__main__': unittest.main()

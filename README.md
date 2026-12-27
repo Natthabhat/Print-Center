@@ -11,6 +11,7 @@ It runs on an Ubuntu server that can reach your printers over the local network.
 - **Monitor your print room:** see each printer's connection state, camera, active job, progress, and layers.
 - **Control a printer:** change heater targets, home and jog axes, extrude or retract filament, adjust print tuning, and control supported fans and outputs.
 - **Manage print jobs:** browse files in grid or detail view, upload sliced files, inspect previews and estimates, and start prints.
+- **Slice models:** add STL, OBJ, STEP or 3MF files, map their colors to the spools loaded in a Qidi Q2, Snapmaker U1 or Bambu Lab X2D, slice with OrcaSlicer, preview the layers, then send or print.
 - **Choose filament:** configure a supported Qidi multimaterial box and map a print's colors to loaded slots.
 - **Review activity:** see printer statistics, print history, and console logs.
 - **Record timelapses:** select recording before a print, then play or download the rendered MP4 from the printer files panel.
@@ -95,6 +96,8 @@ flowchart LR
 | `bambu.py` / `bambu_camera.py` / `bambu_files.py` | Bambu LAN MQTT, RTSPS camera bridge and FTPS file access. |
 | `plate_detection.py` | Local, advisory build-plate inspection. Model output never executes printer commands. |
 | `model_library.py` / `library.js` | PostgreSQL-backed model library with files in persistent storage. |
+| `slicer_jobs.py` / `slicer.js` | Slicing projects, color-to-spool mapping and the Slice page. |
+| `slicer/` | OrcaSlicer container: reads models, slices, and builds the layer preview. |
 | `printer_photos.py` | Validated custom printer photos. |
 | `frame_cache.py` | One shared, bounded camera snapshot producer per printer. |
 | `completion_status.py` | Persists the post-print completion display period. |
@@ -110,8 +113,8 @@ Requirements: Git, Docker Engine with Compose, and network access from the serve
 ```sh
 git clone https://github.com/Natthabhat/Print-Center.git
 cd Print-Center
-mkdir -p data
-sudo chown 1000:1000 data
+mkdir -p data/slicer
+sudo chown -R 1000:1000 data
 ```
 
 Create `.env` with the server address you want to use:
@@ -139,7 +142,9 @@ docker compose up -d --build
 docker compose logs --tail=100 print-center
 ```
 
-The Compose file builds an image locally; it does not pull a prebuilt Print Center image from a registry.
+Slicing runs in a second container, `print-center-slicer` (about 2 GB, x86-64). It has no network access and sees only `data/slicer`. It downloads the official [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) release while building; `slicer/presets.json.gz` is generated from OrcaSlicer's own profiles by `slicer/make_presets.py`. OrcaSlicer and its profiles are licensed under AGPL-3.0. Projects are kept for 14 days, up to the 12 most recent.
+
+The Compose file builds the images locally; it does not pull a prebuilt Print Center image from a registry.
 
 ### Run directly with Python
 

@@ -100,3 +100,24 @@ def color_script(index, color, status):
 
 
 STOP = 'AUTO_FEEDING_BATCH ACTION=STOP'
+
+
+def start_script(toolheads, status):
+    """Point each G-code tool at the same-numbered toolhead before a file sliced for these exact spools starts.
+
+    toolheads is [{'slot', 'material', 'color'}]. The U1 keeps a tool map set from its screen or app, so
+    without this an earlier map could send a colour to another toolhead.
+    """
+    if not isinstance(toolheads, list) or not 1 <= len(toolheads) <= SLOTS: raise ValueError('Select a toolhead for each colour')
+    if printer_busy(status): raise ValueError('Wait until the printer is idle before starting')
+    rows, used = {row['index']: row for row in slots(status)}, set()
+    for item in toolheads:
+        index = item.get('slot') if isinstance(item, dict) else None
+        if type(index) is not int or index not in rows or index in used: raise ValueError('Select a different toolhead for each colour')
+        row = rows[index]
+        if not row['material']: raise ValueError('%s has no filament loaded' % row['name'])
+        if row['material'].upper() != str(item.get('material') or '').upper(): raise ValueError('%s now holds %s. Slice again for the filament that is loaded.' % (row['name'], row['material']))
+        if row['color'] != item.get('color'): raise ValueError('The colour in %s changed since slicing. Slice again.' % row['name'])
+        used.add(index)
+    lines = ['SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=%d MAP_EXTRUDER=%d' % (n, n) for n in range(SLOTS)]
+    return '\n'.join(lines + ['SET_PRINT_USED_EXTRUDERS EXTRUDERS=' + ','.join(str(n) for n in sorted(used))])

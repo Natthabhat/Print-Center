@@ -27,3 +27,20 @@ services:
       timeout: 10s
       start_period: 20s
       retries: 3
+
+  # OrcaSlicer. It has no network and only sees the slicing projects.
+  slicer:
+    build: ./slicer
+    image: print-center-slicer:local
+    container_name: print-center-slicer
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    volumes:
+      - ./data/slicer:/jobs
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop:
+      - ALL
+    mem_limit: 8g

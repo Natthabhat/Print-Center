@@ -7,7 +7,7 @@ from upload_jobs import UploadJobs, UploadBusy
 import u1_filament
 from push import Push
 from line_notify import LineBot
-import gzip
+import gzip, zlib
 from web_assets import StaticFiles, compressible, accepts_gzip, etag_matches, home_payload, MIN_COMPRESS, YEAR, REVALIDATE
 from plate_detection import PlateDetection
 from model_library import ModelLibrary
@@ -20,7 +20,8 @@ from bambu import BambuFeed, validate_credentials
 from bambu_camera import BambuCamera
 from bambu_files import BambuFiles
 from camera_monitor import SnapmakerCamera
-from box_control import parse_catalog, box_script, plate_filaments, mapping_script
+from box_control import adapt_box, parse_catalog, box_script, plate_filaments, mapping_script
+from slicer_jobs import Slicer, printer_slots, spare_slots
 import json, os, pathlib, secrets, urllib.request, urllib.parse, urllib.error, threading, ipaddress, time, posixpath, zipfile, io, re, math
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -118,7 +119,7 @@ def box_catalog():
 def control_status():
     objects = api('/printer/objects/list')['objects']
     wanted = [x for x in objects if x in ('print_stats','toolhead','gcode_move','webhooks','fan','multi_color_controller','box_extras','led cavity_led') or re.fullmatch(r'extruder\d*', x) or x.startswith(('box_stepper ','fan_generic ','heater_fan ','controller_fan ','output_pin ','temperature_fan '))]
-    return api('/printer/objects/query?' + '&'.join(urllib.parse.quote(x) for x in wanted))['status']
+    return adapt_box(api('/printer/objects/query?' + '&'.join(urllib.parse.quote(x) for x in wanted))['status'])
 
 def control_rows(status, config):
     rows = []
@@ -555,7 +556,7 @@ def feed_payload(printer, wait=False):
     if wait: feed.ready.wait(4)
     version,status,config,error,mode = feed.snapshot()
     if error: return version, {'error':error,'offline':True,'printer_id':printer['id']}
-    status = with_eta(printer, status)
+    status = adapt_box(with_eta(printer, status))
     rows = temperature_rows(status,config)
     if printer_profile(printer)=='bambu-x2d':
         for row in rows:
@@ -671,6 +672,45 @@ PWA_FILES = {'/sw.js': ('sw.js', 'text/javascript; charset=utf-8'), '/manifest.w
 IMAGE_KINDS = {'.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon'}
 PRINTER_MODELS = ('qidi-q2.webp', 'snapmaker-u1-small.webp', 'bambu-x2d-default.webp')
 UPLOADS = UploadJobs(CONFIG.parent/'uploads', UPLOAD_LIMIT)
+SLICER = Slicer(CONFIG.parent)
+
+def slicer_slots(printer):
+    """(slots, offline) for the printer's loaded filaments."""
+    feed = feed_for(printer)
+    feed.ready.wait(4)
+    _, status, _, error, _ = feed.snapshot()
+    profile = printer_profile(printer)
+    status = adapt_box(status or {})
+    slots = [] if error else printer_slots(profile, status, u1_filament.slots(status) if profile == 'snapmaker-u1' else ())
+    return (slots, False) if slots else (spare_slots(), True)
+
+def slicer_action(data):
+    action, key = data.get('action'), data.get('project')
+    if action == 'open':
+        row, path = LIBRARY.file(data.get('file'))
+        with path.open('rb') as source: return SLICER.add(key or None, row['filename'], source, row['bytes'], library_model=str(row['model_id']))
+    if action == 'remove': return SLICER.remove(key, data.get('file'))
+    if action == 'cancel': return SLICER.cancel(key)
+    if action == 'slice':
+        printer = selected(data.get('printer'))
+        slots, _ = slicer_slots(printer)
+        return SLICER.slice(key, data, printer_profile(printer), printer, slots)
+    if action == 'rename':
+        SLICER.rename(key, data.get('name'))
+        return SLICER.state(key)
+    if action == 'send':
+        plan = SLICER.result(key)[2]
+        printer = selected(plan['printer'])
+        if printer_profile(printer) != plan['profile']: raise ValueError('This printer changed since slicing. Slice again.')
+        def upload(source, length, name):
+            CURRENT.printer = printer
+            return bambu_files().upload(source, length, name) if plan['profile'] == 'bambu-x2d' else upload_print_file(source, length, name)
+        return SLICER.send(key, upload)
+    if action == 'library':
+        path, name, plan = SLICER.result(key)
+        model = SLICER.state(key)['library_model'] or LIBRARY.create({'title': SLICER.state(key)['name'][:160], 'printer_profile': plan['profile']})['id']
+        with path.open('rb') as source: return {'file': LIBRARY.upload(model, name, source, path.stat().st_size, plan['profile'])}
+    raise ValueError('Unknown slicing action')
 
 def normalize_print_archive(source, destination, filename):
     """Swap the selected plate with plate 1, preserving sliced toolpaths."""
@@ -741,6 +781,7 @@ def checked_upload_name(printer, value):
     return value
 
 def save_upload(job, source):
+    if job['printer'].startswith('slicer:'): return SLICER.add(job['printer'][7:] or None, job['filename'], source, job['size'])
     CURRENT.printer = selected(job['printer'])
     try:
         if printer_profile(CURRENT.printer) == 'bambu-x2d': return bambu_files().upload(source, job['size'], job['filename'])
@@ -851,6 +892,25 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.reply(item['raw'], kind=kind, headers={'Cache-Control': cache, 'ETag': item['etag']},
                    gzipped=STATIC.gzipped(item) if compressible(kind) else None)
+    def send_file(self, file, kind, name=None):
+        """Stream a large file; 3D data is compressed on the way to browsers that accept it."""
+        squeeze = name is None and kind == 'application/octet-stream' and accepts_gzip(self.headers)
+        self.close_connection = True
+        with file.open('rb') as source:
+            self.send_response(200)
+            self.send_header('Content-Type', kind)
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Connection', 'close')
+            if squeeze: self.send_header('Content-Encoding', 'gzip')
+            else: self.send_header('Content-Length', str(os.fstat(source.fileno()).st_size))
+            if name: self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + urllib.parse.quote(name))
+            self.end_headers()
+            packer = zlib.compressobj(1, zlib.DEFLATED, 31) if squeeze else None
+            while chunk := source.read(262144):
+                self.wfile.write(packer.compress(chunk) if packer else chunk)
+            if packer: self.wfile.write(packer.flush())
+
     def events(self, pid):
         values = printers() if pid == 'all' else [selected(pid)]
         self.send_response(200)
@@ -998,7 +1058,20 @@ class Handler(BaseHTTPRequestHandler):
                 with file.open('rb') as source:
                     while self.session_active() and (chunk:=source.read(65536)):self.wfile.write(chunk)
                 return
-            if path in ('/library.js', '/app.js'):
+            if path == '/api/slicer/options':
+                printer = selected(query.get('printer', [''])[0])
+                slots, offline = slicer_slots(printer)
+                return self.reply(SLICER.options(printer_profile(printer), slots, offline))
+            if path in ('/api/slicer/project', '/api/slicer/model'):
+                try: return self.reply((SLICER.state if path.endswith('project') else SLICER.model)(query.get('id', [''])[0]))
+                except ValueError as error: return self.reply({'error': str(error)}, 404)
+            if path in ('/api/slicer/mesh', '/api/slicer/preview', '/api/slicer/image', '/api/slicer/download'):
+                try:
+                    if path.endswith('download'): file, name, _ = SLICER.result(query.get('id', [''])[0]); mime = 'application/octet-stream'
+                    else: (file, mime), name = SLICER.file(query.get('id', [''])[0], path.rpartition('/')[2]), None
+                except ValueError as error: return self.reply({'error': str(error)}, 404)
+                return self.send_file(file, mime, name)
+            if path in ('/library.js', '/app.js', '/slicer.js'):
                 return self.send_static(ROOT/path[1:], 'text/javascript; charset=utf-8', YEAR if 'v' in query else REVALIDATE)
             if path.startswith('/printer-photos/'):
                 name = path.removeprefix('/printer-photos/')
@@ -1143,7 +1216,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authenticated():
             return
         path = urllib.parse.urlsplit(self.path).path
-        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line'):
+        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line', '/api/slicer'):
             return self.reply({'error': 'Not found'}, 404)
         if not self.host_ok() or self.headers.get('X-Control-Token') != TOKEN:
             return self.reply({'error': 'Refresh this dashboard before using controls'}, 403)
@@ -1167,6 +1240,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < length <= 8192: raise ValueError('Invalid request size')
                 data = json.loads(self.rfile.read(length))
                 if path == '/api/upload/finish': return self.reply(UPLOADS.finish(data.get('upload'), save_upload))
+                if data.get('slicer') is True:
+                    if data.get('project'): SLICER.folder(data['project'])
+                    return self.reply(UPLOADS.start('slicer:'+(data.get('project') or ''), SLICER.source_name(data.get('filename')), data.get('size')))
                 printer = selected(data.get('printer', ''))
                 return self.reply(UPLOADS.start(printer['id'], checked_upload_name(printer, data.get('filename', '')), data.get('size')))
             if path == '/api/line':
@@ -1192,6 +1268,11 @@ class Handler(BaseHTTPRequestHandler):
                     PUSH.send({'title': 'Print Center', 'body': PUSH.text('test_push'), 'tag': 'test', 'url': '/'}, endpoint=data.get('endpoint'))
                     return self.reply({'sent': True})
                 raise ValueError('Unknown notification action')
+            if path == '/api/slicer':
+                if not 0 < length <= 262144: raise ValueError('Invalid slicing request size')
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict): raise ValueError('Invalid slicing request')
+                return self.reply(slicer_action(data))
             if path == '/api/library/upload':
                 self.close_connection=True;self.connection.settimeout(120)
                 query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -1387,6 +1468,10 @@ class Handler(BaseHTTPRequestHandler):
                     prepare_recording(start_filename)
                     result = api('/printer/print/start', {'filename': start_filename}, timeout=60)
                 else:
+                    if data.get('toolheads') is not None:
+                        if printer_profile(CURRENT.printer) != 'snapmaker-u1': raise ValueError('Toolhead selection is only available on the Snapmaker U1')
+                        live = api('/printer/objects/query?' + '&'.join(urllib.parse.quote(x) for x in u1_filament.OBJECTS))['status']
+                        api('/printer/gcode/script', {'script': u1_filament.start_script(data['toolheads'], live)})
                     prepare_recording()
                     result = api('/printer/print/start', {'filename': filename})
             elif action == 'u1_filament':
