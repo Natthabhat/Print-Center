@@ -10,11 +10,11 @@ let built=false,active=false,view=null,epoch=0,project=null,model=null,options=n
 let tool='',selected=new Set(),scope='global',processForm=null,filamentForm=null,editingSlot=null,menuItem=null;
 let past=[],future=[],lastSnapshot='';
 
-const ICONS={add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',home:'M4 11l8-7 8 7v9H4z'};
+const ICONS={add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6'};
 const icon=name=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.setAttribute('class','slicon');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',ICONS[name]);s.append(p);return s};
 
 const css=`
-body.slicing .wrap{max-width:none;padding-top:14px;padding-bottom:12px}body.slicing header{padding-bottom:10px!important}
+body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{padding-bottom:10px!important}
 #slicerView{font-size:13px}#slicerView button{border-radius:8px;padding:7px 11px;font-size:13px}#slicerView select,#slicerView input:not([type=checkbox]):not([type=range]){padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box;min-width:0}
 .slicon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
 .sltop{display:flex;align-items:center;gap:10px;margin:10px 0}.sltop .spacer{flex:1}.sltabs{display:inline-flex;gap:2px}.sltabs button{background:none;border-color:transparent!important;font-weight:600;font-size:14px!important;padding:8px 14px!important;color:var(--muted)}.sltabs button[aria-selected=true]{color:var(--ink);background:var(--panel);box-shadow:inset 0 -2px var(--accent)}
@@ -22,6 +22,8 @@ body.slicing .wrap{max-width:none;padding-top:14px;padding-bottom:12px}body.slic
 .slwork{display:grid;grid-template-columns:384px minmax(0,1fr);gap:10px;height:calc(100dvh - var(--sltop,150px) - 12px);min-height:520px}
 .slside{border:1px solid var(--edge);border-radius:12px;background:var(--panel);overflow-y:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin}
 .slpanel{border-bottom:1px solid var(--edge);padding:0 12px 12px}.slpanel>h2{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin:0 -12px 10px;padding:8px 12px;background:var(--c141414);min-height:32px;box-sizing:border-box}.slpanel>h2 .spacer{flex:1}
+.slpick{position:relative}#slicerView #slPrinter{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px;font-weight:600}#slPrinter .slicon{margin-left:auto;width:16px;height:16px;color:var(--muted)}.slpick .modelpicture{width:34px;height:38px;box-sizing:border-box;border:1px solid var(--edge)}.slpick .who{display:grid;gap:1px;min-width:0}.slpick .who small{color:var(--muted);font-weight:400;font-size:11px}
+.slprinters{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:5;padding:4px;display:grid;gap:2px}.slprinters[hidden]{display:none}#slicerView .slprinters button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px;background:none;border-color:transparent;font-weight:600}#slicerView .slprinters button:hover,#slicerView .slprinters button:focus-visible{background:var(--c2f2f2f)}#slicerView .slprinters button[aria-selected=true]{background:var(--accent-tint)}
 .slrow{display:flex;align-items:center;gap:8px;margin-top:7px;min-width:0}.slrow>span:first-child{color:var(--muted);flex:0 0 82px}.slrow select,.slrow input{flex:1}.slrow>.slbadge:first-child{flex:0 0 34px}
 #slicerView .slib{padding:5px;display:inline-grid;place-items:center;background:none;border-color:transparent;color:var(--muted);flex:none}#slicerView .slib:hover:not(:disabled){background:var(--c2f2f2f);color:var(--ink)}#slicerView .slib .slicon{width:16px;height:16px}.slib.changed{color:var(--orange)!important}
 .slbadge{min-width:30px;height:26px;border-radius:6px;border:1px solid var(--c555555);display:inline-grid;place-items:center;font-size:11.5px;font-weight:700;padding:0 4px;flex:none;box-sizing:border-box}
@@ -59,7 +61,7 @@ const markup=`
  <input id="slName" maxlength="120" aria-label="Project name" hidden><span class="spacer"></span><button id="slNew" type="button" hidden>New project</button><button type="button" id="slGo" class="primary slgo">Slice plate</button><button type="button" id="slPrint" class="slgo">Print plate</button></div>
 <div class="slwork" id="slWork">
  <aside class="slside" aria-label="Slicing settings">
-  <section class="slpanel"><h2>Printer</h2><select id="slPrinter" aria-label="Printer" style="width:100%"></select><div class="slrow" id="slPlateField"><span>Plate type</span><select id="slPlate" aria-label="Plate type"></select></div><p class="slwarn" id="slPrinterNote" hidden></p></section>
+  <section class="slpanel"><h2>Printer</h2><div class="slpick"><button type="button" id="slPrinter" aria-haspopup="listbox" aria-expanded="false" aria-controls="slPrinters"></button><div class="slfloat slprinters" id="slPrinters" role="listbox" aria-label="Printer" hidden></div></div><div class="slrow" id="slPlateField"><span>Plate type</span><select id="slPlate" aria-label="Plate type"></select></div><p class="slwarn" id="slPrinterNote" hidden></p></section>
   <section class="slpanel" id="slFilamentPanel" hidden><h2>Filament</h2><div id="slProfiles"></div><div id="slColors"></div></section>
   <section class="slpanel" id="slProcessPanel" hidden><h2>Process <span class="slseg" role="group" aria-label="Settings for"><button type="button" id="slGlobal" aria-pressed="true">Global</button><button type="button" id="slObjectsTab" aria-pressed="false">Objects</button></span><span class="spacer"></span><label class="slswitch"><input type="checkbox" id="slAdvanced">Advanced</label></h2>
    <div id="slObjectList" hidden></div>
@@ -325,7 +327,8 @@ function build(){
  $id('slChoose').onclick=choose;$id('slAdd').onclick=choose;$id('slFile').onchange=()=>{const files=[...$id('slFile').files];$id('slFile').value='';addFiles(files)};
  const stage=$id('slStage');stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('over')});stage.addEventListener('dragleave',()=>stage.classList.remove('over'));stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');addFiles([...e.dataTransfer.files])});
  $id('slNew').onclick=()=>{++epoch;const {printer:p,profile,process,preset,settings,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,process,preset,settings,plate,filaments,filamentSettings};project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();view.clear();setMode('model');save();if(location.hash==='#slice')render();else location.hash='slice'};
- $id('slPrinter').onchange=()=>{ui.printer=$id('slPrinter').value;ui.colors={};ui.filaments={};ui.filamentSettings={};options=null;save();loadOptions()};
+ $id('slPrinter').onclick=()=>openPrinters($id('slPrinters').hidden);
+ $id('slPrinters').parentElement.onkeydown=e=>{const list=$id('slPrinters'),rows=[...list.children],now=rows.indexOf(document.activeElement);if(e.key==='Escape'&&!list.hidden){openPrinters(false);$id('slPrinter').focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden){if(!$id('slPrinter').disabled)openPrinters(true)}else rows[(now+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus()}else if(e.key==='Tab')openPrinters(false)};
  $id('slPlate').onchange=()=>{ui.plate=$id('slPlate').value;commit()};
  $id('slModel').onclick=()=>setMode('model');$id('slLayers').onclick=()=>{if(preview&&fresh())setMode('layers');else if(!$id('slGo').disabled&&!busyJob)startSlice();else toast(model?'This plate cannot be sliced yet.':'Add a model first.')};
  for(const b of $id('slStage').querySelectorAll('[data-view]'))b.onclick=()=>view.look(b.dataset.view);
@@ -355,7 +358,7 @@ function build(){
   drag(start,dx,dy){const b=options.bed;for(const s of start){s.i.x=clamp(s.x+dx,b.x-40,b.x+b.width+40);s.i.y=clamp(s.y+dy,b.y-40,b.y+b.depth+40)}scene();gizmoValues()},drop(){commit()},
   spin(start,axis,angle){const m=turning(axis,angle);for(const s of start)s.i.turn=multiply(s.turn,m);scene();$id('slHint').textContent=Math.round(angle*180/Math.PI)+'°'},turns:()=>chosen().map(i=>({i,turn:i.turn})),
   lay(n,normal){const item=itemsOn().find(i=>i.n===n);layFlat(item,normal)},menu:openMenu};
- document.addEventListener('keydown',keys);document.addEventListener('pointerdown',e=>{if(!$id('slMenu').contains(e.target))closeMenu()});
+ document.addEventListener('keydown',keys);document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.slpick'))openPrinters(false);if(!$id('slMenu').contains(e.target))closeMenu()});
  document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden&&options)loadOptions()});
  new ResizeObserver(()=>view.draw()).observe(stage);window.addEventListener('resize',fit);
 }
@@ -412,13 +415,22 @@ function openMenu(n,x,y){
  else{if(!selected.has(n)){selected=new Set([n]);render()}menu.replaceChildren(row('Clone',()=>cloneItems(1)),row('Centre on plate',()=>{const c=bedCentre();for(const i of chosen())[i.x,i.y]=c;commit()}),row('Lay on face…',()=>setTool('lay')),row('Settings for this object',()=>setScope('objects')),row('Reset rotation and scale',()=>{for(const i of chosen()){i.turn=identity();i.scale=[1,1,1]}commit()}),row('Delete',removeSelected))}
  menu.hidden=false;menu.style.left=Math.min(x,innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(y,innerHeight-menu.offsetHeight-8)+'px';
 }
+// ---- printer picker ----
+const printerRow=p=>{const picture=modelPicture(p.profile,p);picture.alt='';return[picture,el('span',{className:'who'},el('span',{textContent:p.name}),el('small',{textContent:profileNames[p.profile]||''}))]};
+function openPrinters(open){if(!built)return;const list=$id('slPrinters');list.hidden=!open;$id('slPrinter').setAttribute('aria-expanded',String(open));if(open)(list.querySelector('[aria-selected=true]')||list.firstElementChild)?.focus()}
+function renderPrinters(){
+ const button=$id('slPrinter'),rows=slicable(),key=JSON.stringify([ui.printer,rows.map(p=>[p.id,p.name,p.profile,p.photo_url])]);button.disabled=busyJob;if(busyJob)openPrinters(false);if(button.dataset.key===key)return;button.dataset.key=key;
+ const now=printer();button.replaceChildren(...now?printerRow(now):['No printer set up for slicing'],icon('down'));button.setAttribute('aria-label','Printer: '+(now?.name||'none'));
+ $id('slPrinters').replaceChildren(...rows.map(p=>{const b=el('button',{type:'button',tabIndex:-1},...printerRow(p));b.dataset.printer=p.id;b.setAttribute('role','option');b.setAttribute('aria-selected',String(p.id===ui.printer));b.onclick=()=>{openPrinters(false);$id('slPrinter').focus();if(p.id===ui.printer)return;ui.printer=p.id;ui.colors={};ui.filaments={};ui.filamentSettings={};options=null;save();render();loadOptions()};return b}));
+}
 function closeMenu(){if(built)$id('slMenu').hidden=true}
 
 function setScope(value){scope=value;if(value==='objects'&&!chosen().length&&itemsOn().length===1)selected=new Set([itemsOn()[0].n]);render();processForm?.build()}
 
 window.hideSlicer=()=>{if(!active)return;active=false;++epoch;++optionsRun;document.body.classList.remove('slicing');closeMenu();$id('slicerView').hidden=true;for(const d of $id('slicerView').querySelectorAll('dialog[open]'))d.close()};
 window.showSlicer=async()=>{
- closeSidebar();homeActive=false;settingsActive=false;++homeEpoch;++pollGeneration;clearTimeout(homeTimer);releaseHomeCameras();if(statusStream)statusStream.close();statusStream=null;streamConnected=false;$id('video').removeAttribute('src');
+ closeSidebar();homeActive=false;settingsActive=true; // true: coming back to this tab must not restart a printer's status and camera
+ ++homeEpoch;++pollGeneration;clearTimeout(homeTimer);releaseHomeCameras();if(statusStream)statusStream.close();statusStream=null;streamConnected=false;$id('video').removeAttribute('src');
  for(const id of ['homeView','detailView','settingsView','libraryView','error'])$id(id).hidden=true;$id('slicerView').hidden=false;document.body.classList.add('slicing');text('connection','Slicer');
  for(const link of document.querySelectorAll('#sidebarNav a')){if(link.id==='sidebarSlicer')link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
  const first=!active;active=true;build();if(first)window.scrollTo({top:0});
@@ -502,8 +514,8 @@ function scene(){
  view.setScene(options.bed,items.map(i=>({n:i.n,id:objectOf(i).id,matrix:matrixOf(i),x:i.x,y:i.y,state:trouble.get(i.n)})),s&&{x:ui.tower.x+s.dx,y:ui.tower.y+s.dy,w:s.w,d:s.d,h:Math.max(5,...items.map(i=>footprint(i).h)),state:trouble.get(TOWER)});alerts();
 }
 function render(){
- if(!active)return;const has=!!model,ok=ready(),select=$id('slPrinter');
- select.replaceChildren(...slicable().map(p=>el('option',{value:p.id,textContent:p.name,selected:p.id===ui.printer})));select.disabled=busyJob;
+ if(!active)return;const has=!!model,ok=ready();
+ renderPrinters();
  $id('slDrop').hidden=has||!!project||uploading;$id('slNew').hidden=!project;const name=$id('slName');name.hidden=!project||!projectState;if(document.activeElement!==name&&projectState)name.value=projectState.name;
  $id('slFilamentPanel').hidden=!options;$id('slProcessPanel').hidden=!options||!page;
  const note=$id('slPrinterNote');note.hidden=!!options&&!options.offline&&options.ready;note.textContent=!options?'Reading the printer’s filaments…':!options.ready?'The slicing service is not running on the server.':'This printer is offline, so its spools are unknown. You can still slice and download; pick each material below.';
