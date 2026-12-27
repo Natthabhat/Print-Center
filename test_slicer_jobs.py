@@ -55,6 +55,9 @@ class U1Tests(unittest.TestCase):
         finally: u1_filament.slots, u1_filament.printer_busy = original, busy
 
 
+def thing(**changes): return {'id': 1, 'matrix': IDENTITY, 'x': 135, 'y': 100, 'settings': {}, **changes}
+
+
 class SlicerTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(); self.addCleanup(self.temporary.cleanup)
@@ -67,8 +70,8 @@ class SlicerTests(unittest.TestCase):
         presets = self.slicer.catalog('qidi-q2')['filaments']
         petg, pla = (next(f['id'] for f in presets if f['type'] == kind) for kind in ('PETG', 'PLA'))
         self.pla = pla
-        self.data = {'process': self.slicer.catalog('qidi-q2')['default_process'], 'plate': 'High Temp Plate', 'settings': {'infill': 15, 'pattern': 'grid', 'walls': 2, 'support': 'tree', 'brim': 'auto', 'plate_only': True},
-                     'objects': [{'id': 1, 'matrix': IDENTITY, 'copies': 2}], 'colors': {'1': 1, '2': 0}, 'filaments': {'0': petg, '1': petg, '2': pla}}
+        self.data = {'process': self.slicer.catalog('qidi-q2')['default_process'], 'plate': 'High Temp Plate', 'settings': {'enable_support': '1', 'support_type': 'tree(auto)', 'wall_loops': '3'}, 'tower': {'x': 200, 'y': 190},
+                     'objects': [thing(), thing(x=80, settings={'sparse_infill_density': '100%'})], 'colors': {'1': 1, '2': 0}, 'filaments': {'0': petg, '1': petg, '2': pla}}
 
     def run_slice(self, **changes): return self.slicer.slice(self.key, {**self.data, **changes}, 'qidi-q2', PRINTER, self.slots)
 
@@ -81,15 +84,44 @@ class SlicerTests(unittest.TestCase):
         self.assertEqual(self.run_slice()['job']['state'], 'queued')
         job = json.loads((self.folder / 'job.json').read_text())
         self.assertEqual(job['colors'], {'1': 1, '2': 0}); self.assertEqual(len(job['filaments']), 2)
-        self.assertEqual(job['settings']['support_type'], 'tree(auto)'); self.assertEqual(job['settings']['support_on_build_plate_only'], '1')
+        self.assertEqual(job['settings'], {'enable_support': '1', 'support_type': 'tree(auto)', 'wall_loops': '3', 'wipe_tower_x': ['200'], 'wipe_tower_y': ['190']})
+        self.assertEqual([(o['x'], o['y']) for o in job['objects']], [(135, 100), (80, 100)])
+        self.assertEqual(job['objects'][1]['settings'], {'sparse_infill_density': '100%', 'sparse_infill_pattern': 'rectilinear'})
         self.assertEqual([(s['slot'], s['tool'], s['color']) for s in self.slicer.state(self.key)['plan']['slots']], [(0, 0, '#E2DFCD'), (1, 1, '#1714B0')])
 
     def test_bad_choices_are_refused(self):
         bad = [{'colors': {'1': 3, '2': 0}}, {'colors': {'1': 1}}, {'colors': {'1': 16, '2': 0}}, {'filaments': {}}, {'colors': {'1': 2, '2': 2}, 'filaments': {'2': self.data['filaments']['0']}},
-               {'process': '../x'}, {'plate': 'x'}, {'objects': []}, {'objects': [{'id': 1, 'matrix': [[0, 0, 0]] * 3, 'copies': 1}]}, {'objects': [{'id': 1, 'matrix': [[float('nan'), 0, 0], [0, 1, 0], [0, 0, 1]], 'copies': 1}]},
-               {'objects': [{'id': 1, 'matrix': IDENTITY, 'copies': 51}]}, {'objects': [{'id': 9, 'matrix': IDENTITY, 'copies': 1}]}, {'settings': {**self.data['settings'], 'infill': '15'}}, {'settings': {**self.data['settings'], 'pattern': 'x;y'}}]
+               {'process': '../x'}, {'plate': 'x'}, {'objects': []}, {'objects': [thing(matrix=[[0, 0, 0]] * 3)]}, {'objects': [thing(matrix=[[float('nan'), 0, 0], [0, 1, 0], [0, 0, 1]])]},
+               {'objects': [thing(matrix=[[-1, 0, 0], [0, 1, 0], [0, 0, 1]])]}, {'objects': [thing(x=None)]}, {'objects': [thing(x=400)]}, {'objects': [thing(y=float('inf'))]}, {'objects': [thing()] * 101}, {'objects': [thing(id=9)]},
+               {'objects': [thing(settings={'enable_prime_tower': '0'})]}, {'tower': {'x': 1}}, {'tower': {'x': 900, 'y': 0}},
+               *({'settings': {k: v}} for k, v in (('wall_loops', '2.5'), ('wall_loops', 2), ('wall_loops', '-1'), ('sparse_infill_density', '101%'), ('sparse_infill_pattern', 'x;y'), ('layer_height', '2'), ('machine_start_gcode', 'M112'), ('post_process', 'x'), ('nozzle_temperature', '200'))),
+               *({'filament_settings': {'0': {k: v}}} for k, v in (('nozzle_temperature', '900'), ('filament_start_gcode', 'M112'), ('wall_loops', '2')))]
         for changes in bad:
             with self.subTest(changes), self.assertRaises(ValueError): self.run_slice(**changes)
+
+    def test_filament_settings_only_change_their_own_spool(self):
+        self.run_slice(filament_settings={'0': {'nozzle_temperature': '243'}, '2': {'nozzle_temperature': '200'}})
+        job = json.loads((self.folder / 'job.json').read_text())
+        self.assertEqual([f['settings'] for f in job['filaments']], [{'nozzle_temperature': ['243']}, {}])
+
+    def test_every_preset_passes_its_own_checks(self):
+        for profile in ('qidi-q2', 'snapmaker-u1', 'bambu-x2d'):
+            page, raw = self.slicer.settings_page(profile), self.slicer.raw(profile)
+            self.assertTrue({'Quality', 'Strength', 'Support'} <= {t['title'] for t in page['process']})
+            for name, values in page['presets']['process'].items():
+                known = {k: v for k, v in values.items() if k != 'tree_support_wall_count'}
+                with self.subTest(profile=profile, preset=name): self.slicer.checked(profile, 'process', known, raw['process'][name])
+
+    def test_saved_presets(self):
+        base = self.data['process']
+        first = self.slicer.save_preset('qidi-q2', 'Strong', base, {'wall_loops': '5'})
+        again = self.slicer.save_preset('qidi-q2', 'strong', base, {'wall_loops': '6'})
+        self.slicer.save_preset('snapmaker-u1', 'Strong', self.slicer.catalog('snapmaker-u1')['default_process'], {})
+        self.assertEqual([p['settings'] for p in self.slicer.options('qidi-q2', self.slots, False)['saved']], [{'wall_loops': '6'}])
+        self.assertNotEqual(first['id'], again['id']); self.slicer.delete_preset(again['id'])
+        self.assertEqual(self.slicer.options('qidi-q2', self.slots, False)['saved'], [])
+        for name, start, settings in (('', base, {}), ('x', 'nope', {}), ('x', base, {'wall_loops': 'many'})):
+            with self.subTest(name), self.assertRaises(ValueError): self.slicer.save_preset('qidi-q2', name, start, settings)
 
     def test_external_spool_is_filament_zero(self):
         self.run_slice(colors={'1': 16, '2': 16}, filaments={'16': self.pla})

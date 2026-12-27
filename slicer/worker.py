@@ -96,7 +96,12 @@ def run_orca(job, arguments, cwd, begin=5, end=80):
         log.close()
     result = read_json(out / 'result.json') or {}
     if process.returncode or result.get('return_code'):
-        raise ModelError(str(result.get('error_string') or 'OrcaSlicer stopped unexpectedly (code %s)' % process.returncode))
+        text = str(result.get('error_string') or 'OrcaSlicer stopped unexpectedly (code %s)' % process.returncode)
+        # Its wording is meant for people uploading a 3MF; here the fix is on this page.
+        text = text.replace(' Please verify the slicing of all plates in Orca Slicer before uploading.', '')
+        if 'incorrect slicing parameters' in text: text = 'OrcaSlicer cannot use these settings together. Undo your last changes and slice again.'
+        if 'print-by-object' in text: text += ' Move the models further apart, or set Print sequence to By layer.'
+        raise ModelError(text)
     return result
 
 
@@ -175,8 +180,13 @@ def inspect(job):
 def load_objects(folder, wanted):
     model = read_json(folder / 'model.json')
     if not model: raise ModelError('Add a model first')
-    objects = []
+    objects = {}
     for item in wanted:
+        # Copies that share rotation, scale and settings are one object with several places.
+        key = json.dumps([item['id'], item['matrix'], item['settings']], sort_keys=True)
+        if key in objects:
+            objects[key]['places'].append([item['x'], item['y']])
+            continue
         source = next((o for o in model['objects'] if o['id'] == item['id']), None)
         if source is None: raise ModelError('This model changed. Reload the page and slice again.')
         parts = []
@@ -184,8 +194,20 @@ def load_objects(folder, wanted):
             with np.load(folder / 'parts' / ('%d.npz' % row['part']), allow_pickle=False) as data: v, f = data['v'], data['f']
             paint = {int(k): c for k, c in read_json(folder / 'parts' / ('%d.json' % row['part'])).items()}
             parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'v': v, 'f': f, 'paint': paint})
-        objects.append({'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'copies': item['copies']})
-    return objects
+        objects[key] = {'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'places': [[item['x'], item['y']]], 'settings': item['settings']}
+    return list(objects.values())
+
+
+def check_places(objects, machine):
+    area = [[float(v) for v in p.strip().split('x')] for p in machine['printable_area']]
+    low, high = np.min(area, 0) - 0.05, np.max(area, 0) + 0.05
+    tall = float(machine.get('printable_height') or 250) + 0.05
+    for obj in objects:
+        points = np.concatenate([p['v'] for p in obj['parts'] if p['subtype'] == 'normal_part']) @ np.array(obj['matrix'], np.float64)
+        half, height = np.ptp(points[:, :2], 0) / 2, np.ptp(points[:, 2])
+        if height > tall: raise ModelError('%s is %.0f mm tall. This printer prints up to %.0f mm.' % (obj['name'], height, tall))
+        if any((np.array(place) - half < low).any() or (np.array(place) + half > high).any() for place in obj['places']):
+            raise ModelError('%s reaches past the edge of the plate. Move it, or use Arrange.' % obj['name'])
 
 
 def thumbnails(archive, sizes):
@@ -213,16 +235,20 @@ def slice_model(job):
     work = job.work('work')
     job.update(progress=2, message='Preparing the model')
     slots = {int(k): v + 1 for k, v in data['colors'].items()}
-    meshes.write_3mf(work / 'model.3mf', load_objects(job.folder, data['objects']), slots)
+    objects = load_objects(job.folder, data['objects'])
+    check_places(objects, preset['machine'])
+    meshes.write_3mf(work / 'model.3mf', objects, slots)
     job.check()
     write_json(work / 'machine.json', preset['machine'])
     write_json(work / 'process.json', {**preset['process'][data['process']], **data['settings'], 'curr_bed_type': data['plate']})
     names = []
     for index, filament in enumerate(data['filaments']):
-        value = {**preset['filament'][filament['preset']], 'filament_colour': [filament['color']], 'default_filament_colour': [filament['color']]}
+        value = {**preset['filament'][filament['preset']], **filament.get('settings', {}), 'filament_colour': [filament['color']], 'default_filament_colour': [filament['color']]}
         names.append('filament%d.json' % index)
         write_json(work / names[-1], value)
-    result = run_orca(job, ['--load-settings', 'machine.json;process.json', '--load-filaments', ';'.join(names), '--arrange', '1', '--ensure-on-bed',
+    result = run_orca(job, ['--load-settings', 'machine.json;process.json', '--load-filaments', ';'.join(names),
+                            # Without this, spools that share one profile count as one filament and lose the prime tower.
+                            '--filament-colour', ';'.join(f['color'] for f in data['filaments']), '--arrange', '0', '--ensure-on-bed',
                             '--slice', '0', '--export-3mf', 'print.gcode.3mf', 'model.3mf'], work)
     out = work / 'out'
     package, gcode = out / 'print.gcode.3mf', out / 'plate_1.gcode'

@@ -11,7 +11,7 @@ It runs on an Ubuntu server that can reach your printers over the local network.
 - **Monitor your print room:** see each printer's connection state, camera, active job, progress, and layers.
 - **Control a printer:** change heater targets, home and jog axes, extrude or retract filament, adjust print tuning, and control supported fans and outputs.
 - **Manage print jobs:** browse files in grid or detail view, upload sliced files, inspect previews and estimates, and start prints.
-- **Slice models:** add STL, OBJ, STEP or 3MF files, map their colors to the spools loaded in a Qidi Q2, Snapmaker U1 or Bambu Lab X2D, slice with OrcaSlicer, preview the layers, then send or print.
+- **Slice models:** add STL, OBJ, STEP or 3MF files, map their colors to the spools loaded in a Qidi Q2, Snapmaker U1 or Bambu Lab X2D, arrange them on a 3D plate, change OrcaSlicer's process and filament settings, preview the layers, then send or print.
 - **Choose filament:** configure a supported Qidi multimaterial box and map a print's colors to loaded slots.
 - **Review activity:** see printer statistics, print history, and console logs.
 - **Record timelapses:** select recording before a print, then play or download the rendered MP4 from the printer files panel.
@@ -142,7 +142,7 @@ docker compose up -d --build
 docker compose logs --tail=100 print-center
 ```
 
-Slicing runs in a second container, `print-center-slicer` (about 2 GB, x86-64). It has no network access and sees only `data/slicer`. It downloads the official [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) release while building; `slicer/presets.json.gz` is generated from OrcaSlicer's own profiles by `slicer/make_presets.py`. OrcaSlicer and its profiles are licensed under AGPL-3.0. Projects are kept for 14 days, up to the 12 most recent.
+Slicing runs in a second container, `print-center-slicer` (about 2 GB, x86-64). It has no network access and sees only `data/slicer`. It downloads the official [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) release while building; `slicer/presets.json.gz` is generated from OrcaSlicer's own profiles by `slicer/make_presets.py`, and `slicer/settings.json.gz` (setting names, help, limits and tab layout) from its source code by `slicer/make_settings.py`. G-code and script settings are left out on purpose. OrcaSlicer and its profiles are licensed under AGPL-3.0. Projects are kept for 14 days, up to the 12 most recent.
 
 The Compose file builds the images locally; it does not pull a prebuilt Print Center image from a registry.
 

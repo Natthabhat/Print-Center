@@ -17,6 +17,16 @@ def feature_id(name):
     return FEATURES.index(name) if name in FEATURES else len(FEATURES) - 1
 
 
+def extent(blob, feature):
+    """[x0, y0, x1, y1] of one line type in mm, or None."""
+    import numpy as np
+    rows = np.frombuffer(blob, np.uint16).reshape(-1, 8)
+    rows = rows[(rows[:, 7] & 255) == feature]
+    if not len(rows): return None
+    points = rows[:, :4].reshape(-1, 2)
+    return [round(float(v) / 100 - OFFSET, 2) for v in (*points.min(0), *points.max(0))]
+
+
 def write_preview(gcode, target):
     """Write header length, JSON header, then 16 bytes per segment: x0 y0 x1 y1 z width height feature|tool."""
     data = array.array('H')
@@ -97,4 +107,5 @@ def write_preview(gcode, target):
     header += b' ' * (-(len(header) + 4) % 4)
     with open(target, 'wb') as out:
         out.write(len(header).to_bytes(4, 'little') + header + blob)
-    return {'segments': count, 'layers': len(layers), 'height': layers[-1][0] if layers else 0}
+    tower = extent(blob, FEATURES.index('Prime tower'))
+    return {**({'tower': tower} if tower else {}), 'segments': count, 'layers': len(layers), 'height': layers[-1][0] if layers else 0}

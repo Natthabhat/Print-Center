@@ -6,17 +6,21 @@ state.json, model.json and the finished files; everything it accepts from the br
 import gzip, json, math, os, pathlib, re, secrets, shutil, threading, time
 
 PRESETS = pathlib.Path(__file__).parent / 'slicer' / 'presets.json.gz'
+SETTINGS = PRESETS.with_name('settings.json.gz')
 SOURCES = ('.stl', '.obj', '.step', '.stp', '.3mf')
 LIMIT = 200 * 1024 * 1024
-MAX_SOURCES, MAX_COPIES, MAX_ITEMS = 10, 50, 100
+MAX_SOURCES, MAX_ITEMS, MAX_PRESETS = 10, 100, 60
 KEEP, KEEP_SECONDS = 12, 14 * 86400
 PROJECT = re.compile(r'[0-9a-f]{32}')
 EXTERNAL = 16  # Qidi's external spool; it cannot be mixed with box slots
 PLATES = {'qidi-q2': ['High Temp Plate'], 'snapmaker-u1': ['Textured PEI Plate'], 'bambu-x2d': ['Textured PEI Plate', 'High Temp Plate']}
 PLATE_NAMES = {'High Temp Plate': 'Smooth PEI', 'Textured PEI Plate': 'Textured PEI'}
-PATTERNS = {'grid': 'Grid', 'gyroid': 'Gyroid', 'crosshatch': 'Cross hatch', 'cubic': 'Cubic', 'adaptivecubic': 'Adaptive cubic', 'honeycomb': 'Honeycomb', 'triangles': 'Triangles', 'lightning': 'Lightning'}
-SUPPORTS = {'off': None, 'tree': 'tree(auto)', 'normal': 'normal(auto)'}
-BRIMS = {'auto': 'auto_brim', 'outer': 'outer_only', 'off': 'no_brim'}
+SOLID_PATTERNS = {'rectilinear', 'monotonic', 'monotonicline', 'alignedrectilinear', 'concentric', 'hilbertcurve', 'archimedeanchords', 'octagramspiral', 'spiralinset', 'zig-zag'}
+# Hottest settings offered per printer; the firmware keeps its own limits as well.
+CAPS = {'qidi-q2': {'nozzle': 370, 'bed': 120, 'chamber': 65}, 'snapmaker-u1': {'nozzle': 300, 'bed': 100, 'chamber': 65}, 'bambu-x2d': {'nozzle': 300, 'bed': 120, 'chamber': 65}}
+LIMITED = {**dict.fromkeys(('nozzle_temperature', 'nozzle_temperature_initial_layer', 'idle_temperature', 'filament_tower_interface_print_temp'), 'nozzle'),
+           **{p + s: 'bed' for p in ('supertack_plate_temp', 'cool_plate_temp', 'textured_cool_plate_temp', 'eng_plate_temp', 'hot_plate_temp', 'textured_plate_temp') for s in ('', '_initial_layer')},
+           'chamber_temperature': 'chamber', 'chamber_minimal_temperature': 'chamber'}
 FILES = {'mesh': ('mesh.bin', 'application/octet-stream'), 'preview': ('preview.bin', 'application/octet-stream'), 'image': ('plate.png', 'image/png')}
 SPARE = ['#0F52BA', '#F57C00', '#43A047', '#D81B60']
 
@@ -67,16 +71,52 @@ class Slicer:
         self.root = pathlib.Path(root) / 'slicer'
         self.lock = threading.RLock()
         self.sends = {}
-        self.presets = None
+        self.presets = self.presets_raw = self.settings_schema = None
+        self.pages = {}
 
     # ---- presets ----
     def catalog(self, profile):
         with self.lock:
             if self.presets is None:
-                raw, self.presets = json.loads(gzip.decompress(PRESETS.read_bytes())), {}
-                for name, entry in raw.items(): self.presets[name] = self.summary(name, entry)
+                self.presets_raw = json.loads(gzip.decompress(PRESETS.read_bytes()))
+                self.presets = {name: self.summary(name, entry) for name, entry in self.presets_raw.items()}
         if profile not in self.presets: raise ValueError('Slicing supports the Qidi Q2, Snapmaker U1 and Bambu Lab X2D')
         return self.presets[profile]
+
+    def raw(self, profile):
+        self.catalog(profile)
+        return self.presets_raw[profile]
+
+    def schema(self):
+        with self.lock:
+            if self.settings_schema is None:
+                value = json.loads(gzip.decompress(SETTINGS.read_bytes()))
+                value['keys'] = {group: {k for page in value[group] for g in page['groups'] for row in g['lines'] for k in row['keys']} for group in ('process', 'filament')}
+                self.settings_schema = value
+            return self.settings_schema
+
+    def settings_page(self, profile):
+        """Everything the browser needs to draw the settings tabs: layout, options, defaults and each preset's values."""
+        raw, schema = self.raw(profile), self.schema()
+        if profile not in self.pages:
+            def plain(key, value):
+                value = value[0] if isinstance(value, list) and value else value
+                option = schema['options'].get(key) or {}
+                if not isinstance(value, str) or value == 'nil': return None
+                if key == 'enable_arc_fitting': value = {'0': 'disabled', '1': 'enabled'}.get(value, value)
+                if value == 'zig-zag' and value not in [c[0] for c in option.get('choices') or []]: value = 'rectilinear'
+                return None if value.endswith('%') and option.get('type') in ('float', 'int') else value
+            def values(preset, keys): return {k: v for k in keys if k in preset and (v := plain(k, preset[k])) is not None}
+            bases = {o['from'] for o in schema['options'].values() if o.get('from')}
+            machine = raw['machine']
+            defaults = {**values(schema['defaults'][profile], schema['defaults'][profile]), **values(machine, bases)}
+            self.pages[profile] = {'process': schema['process'], 'filament': schema['filament'], 'options': schema['options'], 'defaults': defaults, 'caps': {k: CAPS[profile][v] for k, v in LIMITED.items()},
+                                   'machine': {'klipper': machine.get('gcode_flavor') == 'klipper', 'bambu': profile == 'bambu-x2d', 'single': machine.get('single_extruder_multi_material') == '1',
+                                               'tower2': profile != 'bambu-x2d' and machine.get('wipe_tower_type', 'type2') == 'type2', 'purge': machine.get('purge_in_prime_tower', '1') == '1',
+                                               'clearance': float(machine.get('extruder_clearance_radius') or machine.get('extruder_clearance_max_radius') or 65),
+                                               'layer': [float((machine.get(k) or [d])[0]) for k, d in (('min_layer_height', 0.08), ('max_layer_height', 0.32))]},
+                                   'presets': {group: {name: values(p, schema['keys'][group]) for name, p in raw[group].items()} for group in ('process', 'filament')}}
+        return self.pages[profile]
 
     @staticmethod
     def summary(profile, entry):
@@ -84,15 +124,13 @@ class Slicer:
         area = [[float(v) for v in p.strip().split('x')] for p in machine['printable_area']]
         exclude = [[float(v) for v in p.split('x')] for p in ','.join(machine.get('bed_exclude_area') or []).split(',') if 'x' in p]
         first = lambda preset, key, default='': (preset.get(key) or [default])[0] if isinstance(preset.get(key), list) else preset.get(key) or default
-        processes = [{'id': name, 'name': name.split(' @')[0].strip(), 'height': float(p.get('layer_height') or 0.2), 'walls': int(p.get('wall_loops') or 2),
-                      'infill': int(float(str(p.get('sparse_infill_density') or '15').rstrip('%'))), 'pattern': p.get('sparse_infill_pattern') if p.get('sparse_infill_pattern') in PATTERNS else 'grid',
-                      'support': 'off' if p.get('enable_support') != '1' else 'tree' if 'tree' in str(p.get('support_type')) else 'normal'} for name, p in entry['process'].items()]
+        processes = [{'id': name, 'name': name.split(' @')[0].strip(), 'height': float(p.get('layer_height') or 0.2)} for name, p in entry['process'].items()]
         filaments = [{'id': name, 'name': name.split(' @')[0].strip(), 'type': first(f, 'filament_type'), 'vendor': first(f, 'filament_vendor')} for name, f in entry['filament'].items()]
         standard = next((p['id'] for p in processes if '0.20' in p['name'] and 'Standard' in p['name']), processes[0]['id'])
         return {'bed': {'x': min(p[0] for p in area), 'y': min(p[1] for p in area), 'width': max(p[0] for p in area) - min(p[0] for p in area), 'depth': max(p[1] for p in area) - min(p[1] for p in area),
                         'height': float(machine.get('printable_height') or 250), 'exclude': exclude if len(exclude) > 2 else []},
                 'processes': sorted(processes, key=lambda p: (p['height'], p['name'])), 'default_process': standard, 'filaments': sorted(filaments, key=lambda f: f['name'].lower()),
-                'plates': [{'id': p, 'name': PLATE_NAMES[p]} for p in PLATES[profile]], 'patterns': [{'id': k, 'name': v} for k, v in PATTERNS.items()]}
+                'plates': [{'id': p, 'name': PLATE_NAMES[p]} for p in PLATES[profile]]}
 
     def suggest(self, profile, slot):
         """The preset that best matches what a slot reports: exact product, then the generic of its material."""
@@ -108,12 +146,33 @@ class Slicer:
         value = dict(self.catalog(profile))
         value['slots'] = [{**s, 'preset': self.suggest(profile, s)} for s in slots]
         value['offline'] = offline
+        value['saved'] = [p for p in self.saved() if p['profile'] == profile]
         value['ready'] = self.worker_ready()
         return value
 
     def worker_ready(self):
         try: return time.time() - json.loads((self.root / 'worker.json').read_text())['time'] < 30
         except (OSError, ValueError, KeyError, TypeError): return False
+
+    # ---- the user's own presets ----
+    def saved(self): return self.read(self.root / 'saved-presets.json') or []
+
+    def save_preset(self, profile, name, base, settings):
+        name = str(name or '').strip()
+        if not 1 <= len(name) <= 80 or any(ord(c) < 32 for c in name): raise ValueError('Enter a preset name up to 80 characters')
+        preset = self.raw(profile)['process'].get(base) if isinstance(base, str) else None
+        if preset is None: raise ValueError('Choose a print quality')
+        self.checked(profile, 'process', settings, preset)
+        with self.lock:
+            self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            rows = [p for p in self.saved() if not (p['profile'] == profile and p['name'].lower() == name.lower())]
+            if len(rows) >= MAX_PRESETS: raise ValueError('Delete a saved preset first; up to %d can be kept' % MAX_PRESETS)
+            row = {'id': secrets.token_hex(8), 'profile': profile, 'name': name, 'base': base, 'settings': settings or {}}
+            self.write(self.root / 'saved-presets.json', [*rows, row])
+        return row
+
+    def delete_preset(self, key):
+        with self.lock: self.write(self.root / 'saved-presets.json', [p for p in self.saved() if p['id'] != key])
 
     # ---- projects ----
     def folder(self, key):
@@ -223,24 +282,39 @@ class Slicer:
     def slice(self, key, data, profile, printer, slots):
         """Check the browser's choices against the printer's real slots, then queue the job."""
         catalog, model = self.catalog(profile), self.model(key)
-        if data.get('process') not in {p['id'] for p in catalog['processes']}: raise ValueError('Choose a print quality')
+        raw = self.raw(profile)
+        base = raw['process'].get(data.get('process')) if isinstance(data.get('process'), str) else None
+        if base is None: raise ValueError('Choose a print quality')
         if data.get('plate') not in PLATES[profile]: raise ValueError('Choose a build plate')
-        settings = self.settings(data.get('settings'))
+        settings = self.checked(profile, 'process', data.get('settings'), base)
+        whole = {**self.settings_page(profile)['defaults'], **base, **settings}
+        self.fill_solid(settings, whole['sparse_infill_density'], whole['sparse_infill_pattern'])
+        bed = catalog['bed']
+        def place(x, y, what):
+            if not all(type(v) in (int, float) and math.isfinite(v) for v in (x, y)): raise ValueError('This page is out of date. Reload it and slice again.')
+            if not (bed['x'] - 5 <= x <= bed['x'] + bed['width'] + 5 and bed['y'] - 5 <= y <= bed['y'] + bed['depth'] + 5): raise ValueError(what + ' is outside the plate')
+            return round(x, 4), round(y, 4)
+        tower = data.get('tower')
+        if tower is not None:
+            if not isinstance(tower, dict): raise ValueError('Invalid prime tower position')
+            x, y = place(tower.get('x'), tower.get('y'), 'The prime tower')
+            settings.update(wipe_tower_x=['%g' % x], wipe_tower_y=['%g' % y])
         by_id = {o['id']: o for o in model['objects']}
-        objects, total = [], 0
-        for item in data.get('objects') or []:
+        objects, wanted = [], data.get('objects') or []
+        if not isinstance(wanted, list) or len(wanted) > MAX_ITEMS: raise ValueError('Slice up to %d objects at a time' % MAX_ITEMS)
+        for item in wanted:
             source = by_id.get(item.get('id')) if isinstance(item, dict) else None
-            matrix, copies = (item.get('matrix'), item.get('copies')) if source else (None, None)
+            matrix = item.get('matrix') if source else None
             if source is None: raise ValueError('This model changed. Reload the page and slice again.')
             if not (isinstance(matrix, list) and len(matrix) == 3 and all(isinstance(r, list) and len(r) == 3 and all(type(v) in (int, float) and math.isfinite(v) and abs(v) <= 1000 for v in r) for r in matrix)):
                 raise ValueError('Invalid rotation or scale')
             a, b, c = matrix
-            if abs(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) < 1e-9: raise ValueError('Invalid rotation or scale')
-            if type(copies) is not int or not 1 <= copies <= MAX_COPIES: raise ValueError('Choose 1 to %d copies' % MAX_COPIES)
-            total += copies
-            objects.append({'id': source['id'], 'matrix': matrix, 'copies': copies})
+            if (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) < 1e-9: raise ValueError('Invalid rotation or scale')
+            x, y = place(item.get('x'), item.get('y'), source.get('name') or 'An object')
+            own = self.checked(profile, 'process', item.get('settings'), base, own=True)
+            if own: self.fill_solid(own, own.get('sparse_infill_density', whole['sparse_infill_density']), own.get('sparse_infill_pattern', settings.get('sparse_infill_pattern', whole['sparse_infill_pattern'])))
+            objects.append({'id': source['id'], 'matrix': matrix, 'x': x, 'y': y, 'settings': {k: ','.join(v) if isinstance(v, list) else v for k, v in own.items()}})
         if not objects: raise ValueError('Choose at least one object to slice')
-        if total > MAX_ITEMS or len({o['id'] for o in objects}) != len(objects): raise ValueError('Slice up to %d objects at a time' % MAX_ITEMS)
         needed = set()
         for item in objects:
             for part in by_id[item['id']]['parts']:
@@ -267,11 +341,14 @@ class Slicer:
         # Filament number = printer slot, so the G-code's tools already point at the right spools.
         index = {used[0]: 0} if external else {slot: slot for slot in used}
         count = 1 if external else max(used) + 1
+        tuned = data.get('filament_settings') or {}
+        if not isinstance(tuned, dict): raise ValueError('Invalid filament settings')
         rows = []
         for number in range(count):
             slot = used[0] if external else number
             preset = picked.get(slot) or picked[used[0]]
-            rows.append({'preset': preset['id'], 'color': (available.get(slot) or {}).get('color') or '#888888'})
+            own = self.checked(profile, 'filament', tuned.get(str(slot)), raw['filament'][preset['id']]) if slot in picked else {}
+            rows.append({'preset': preset['id'], 'color': (available.get(slot) or {}).get('color') or '#888888', 'settings': own})
         plan = {'printer': printer['id'], 'printer_name': printer['name'], 'profile': profile, 'external': external, 'process': data['process'],
                 'slots': [{'slot': s, 'tool': index[s], 'label': available[s]['label'], 'material': picked[s]['type'], 'color': available[s]['color'], 'preset': picked[s]['name']} for s in used]}
         with self.lock:
@@ -282,19 +359,53 @@ class Slicer:
             self.submit(folder, project, 'slice', profile=profile, process=data['process'], plate=data['plate'], settings=settings, colors={str(c): index[s] for c, s in mapping.items()}, filaments=rows, objects=objects)
         return self.state(key)
 
+    def checked(self, profile, group, values, preset, own=False):
+        """Browser settings as OrcaSlicer expects them. Every name, type, choice and limit comes from its own list."""
+        if values is None: values = {}
+        if not isinstance(values, dict) or len(values) > 400: raise ValueError('Invalid print settings')
+        schema, machine, result = self.schema(), self.raw(profile)['machine'], {}
+        for key, value in values.items():
+            option = schema['options'].get(key) if key in schema['keys'][group] else None
+            if option is None or own and not option.get('object'): raise ValueError('Unknown print setting: ' + str(key)[:60])
+            text = self.setting(option, value, CAPS.get(profile, {}).get(LIMITED.get(key)))
+            now = preset.get(key)
+            if isinstance(now, list): text = [text] * max(1, len(now))
+            elif now is None and option.get('vector'): text = [text] * (max(1, len(machine.get('printer_extruder_variant') or [])) if group == 'process' else 1)
+            result[key] = text
+        low, high = (float((machine.get(k) or [d])[0]) for k, d in (('min_layer_height', 0.08), ('max_layer_height', 0.32)))
+        if 'layer_height' in result and not low - 1e-9 <= float(result['layer_height']) <= high + 1e-9: raise ValueError('Layer height must be between %g and %g mm for this nozzle' % (low, high))
+        if 'initial_layer_print_height' in result and not 0.08 <= float(result['initial_layer_print_height']) <= high + 1e-9: raise ValueError('First layer height must be between 0.08 and %g mm for this nozzle' % high)
+        return result
+
     @staticmethod
-    def settings(data):
-        data = data if isinstance(data, dict) else {}
-        infill, walls, support, brim = data.get('infill'), data.get('walls'), data.get('support'), data.get('brim')
-        if type(infill) is not int or not 0 <= infill <= 100: raise ValueError('Choose an infill between 0 and 100%')
-        if type(walls) is not int or not 1 <= walls <= 20: raise ValueError('Choose between 1 and 20 walls')
-        if data.get('pattern') not in PATTERNS: raise ValueError('Choose an infill pattern')
-        if support not in SUPPORTS: raise ValueError('Choose a support type')
-        if brim not in BRIMS: raise ValueError('Choose a brim type')
-        pattern = 'rectilinear' if infill == 100 else data['pattern']  # the other patterns cannot fill solid
-        value = {'sparse_infill_density': '%d%%' % infill, 'sparse_infill_pattern': pattern, 'wall_loops': str(walls), 'brim_type': BRIMS[brim], 'enable_support': '0'}
-        if SUPPORTS[support]: value.update(enable_support='1', support_type=SUPPORTS[support], support_style='default', support_on_build_plate_only='1' if data.get('plate_only') is True else '0')
-        return value
+    def setting(option, value, cap=None):
+        """One setting as text, or a ValueError that names it."""
+        name, kind = option.get('full') or option.get('label') or 'This setting', option['type']
+        if not isinstance(value, str) or len(value) > 200: raise ValueError('Invalid value for ' + name)
+        value = value.strip()
+        if kind == 'bool':
+            if value not in ('0', '1'): raise ValueError('Invalid value for ' + name)
+            return value
+        if kind == 'enum':
+            if value not in [c[0] for c in option['choices']]: raise ValueError('Invalid choice for ' + name)
+            return value
+        if kind == 'text':
+            if not re.fullmatch(r"[\w ,;.#%+\-*/:!@^~$&|()']*", value, re.A): raise ValueError('Invalid text for ' + name)
+            return value
+        match = re.fullmatch(r'(-?(?:\d{1,7}(?:\.\d{0,6})?|\.\d{1,6}))\s*(%?)', value)
+        if not match or match[2] and kind not in ('percent', 'float_percent') or kind == 'int' and not float(match[1]).is_integer(): raise ValueError('Enter a number for ' + name)
+        number = float(match[1])
+        low, high = option.get('min', 0 if 'max' in option else None), option.get('max')
+        if cap is not None: high = cap if high is None else min(cap, high)
+        percent = kind == 'percent' or bool(match[2])
+        if kind == 'float_percent' and percent: high = None if high is None else max(high, 1000)
+        if low is not None and number < low or high is not None and number > high: raise ValueError('%s must be %s' % (name, 'at least %g' % low if high is None else 'at most %g' % high if low is None else 'between %g and %g' % (low, high)))
+        return ('%d' % number if kind == 'int' else ('%.6f' % number).rstrip('0').rstrip('.')) + ('%' if percent else '')
+
+    @staticmethod
+    def fill_solid(settings, density, pattern):
+        """At 100% only some patterns can fill; OrcaSlicer's own window switches to rectilinear too."""
+        if float(str(density).rstrip('%') or 0) >= 100 and pattern not in SOLID_PATTERNS: settings['sparse_infill_pattern'] = 'rectilinear'
 
     # ---- results ----
     def result(self, key):

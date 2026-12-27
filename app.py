@@ -691,6 +691,8 @@ def slicer_action(data):
         with path.open('rb') as source: return SLICER.add(key or None, row['filename'], source, row['bytes'], library_model=str(row['model_id']))
     if action == 'remove': return SLICER.remove(key, data.get('file'))
     if action == 'cancel': return SLICER.cancel(key)
+    if action == 'preset-save': return SLICER.save_preset(printer_profile(selected(data.get('printer'))), data.get('name'), data.get('base'), data.get('settings'))
+    if action == 'preset-delete': return SLICER.delete_preset(data.get('preset'))
     if action == 'slice':
         printer = selected(data.get('printer'))
         slots, _ = slicer_slots(printer)
@@ -1062,6 +1064,8 @@ class Handler(BaseHTTPRequestHandler):
                 printer = selected(query.get('printer', [''])[0])
                 slots, offline = slicer_slots(printer)
                 return self.reply(SLICER.options(printer_profile(printer), slots, offline))
+            if path == '/api/slicer/settings':
+                return self.reply(SLICER.settings_page(printer_profile(selected(query.get('printer', [''])[0]))))
             if path in ('/api/slicer/project', '/api/slicer/model'):
                 try: return self.reply((SLICER.state if path.endswith('project') else SLICER.model)(query.get('id', [''])[0]))
                 except ValueError as error: return self.reply({'error': str(error)}, 404)
