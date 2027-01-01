@@ -15,7 +15,7 @@ const icon=name=>{const s=document.createElementNS('http://www.w3.org/2000/svg',
 
 const css=`
 body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{padding-bottom:10px!important}
-#slicerView{font-size:13px}#slicerView button{border-radius:8px;padding:7px 11px;font-size:13px}#slicerView select,#slicerView input:not([type=checkbox]):not([type=range]){padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box;min-width:0}
+#slicerView{font-size:13px}:is(#slicerView,#printMapping) button{border-radius:8px;padding:7px 11px;font-size:13px}#slicerView select,#slicerView input:not([type=checkbox]):not([type=range]){padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box;min-width:0}
 .slicon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
 .sltop{display:flex;align-items:center;gap:10px;margin:10px 0}.sltop .spacer{flex:1}.sltabs{display:inline-flex;gap:2px}.sltabs button{background:none;border-color:transparent!important;font-weight:600;font-size:14px!important;padding:8px 14px!important;color:var(--muted)}.sltabs button[aria-selected=true]{color:var(--ink);background:var(--panel);box-shadow:inset 0 -2px var(--accent)}
 .sltop #slName{width:210px;background:none;border-color:transparent}.sltop #slName:hover,.sltop #slName:focus{border-color:var(--edge)}#slicerView .slgo{padding:9px 20px;font-weight:600;font-size:14px}
@@ -27,7 +27,6 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slrow{display:flex;align-items:center;gap:8px;margin-top:7px;min-width:0}.slrow>span:first-child{color:var(--muted);flex:0 0 82px}.slrow select,.slrow input{flex:1}.slrow>.slbadge:first-child{flex:0 0 34px}
 #slicerView .slib{padding:5px;display:inline-grid;place-items:center;background:none;border-color:transparent;color:var(--muted);flex:none}#slicerView .slib:hover:not(:disabled){background:var(--c2f2f2f);color:var(--ink)}#slicerView .slib .slicon{width:16px;height:16px}.slib.changed{color:var(--orange)!important}
 .slbadge{min-width:30px;height:26px;border-radius:6px;border:1px solid var(--c555555);display:inline-grid;place-items:center;font-size:11.5px;font-weight:700;padding:0 4px;flex:none;box-sizing:border-box}
-.slslots{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}#slicerView .slslots button{padding:2px;border-width:2px;border-color:transparent;background:none;line-height:0}#slicerView .slslots button[aria-pressed=true]{border-color:var(--accent)}.slslots button:disabled{opacity:.3}
 .sldot{width:14px;height:14px;border-radius:4px;border:1px solid var(--c555555);display:inline-block;flex:none}
 .slseg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}#slicerView .slseg button{border:0;border-radius:0;padding:5px 11px;font-size:12px}#slicerView .slseg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}
 .slswitch{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12px;cursor:pointer}
@@ -56,16 +55,17 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slstart{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 #slOpenDialog{width:min(560px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:18px;font-size:13px}#slOpenDialog h2{margin:0;font-size:16px}#slOpenDialog h3{margin:18px 0 8px;font-size:13px}#slOpenDialog .notice{margin:6px 0 12px}#slOpenUpload{width:100%}.slfind{display:flex;gap:8px}.slfind input{flex:1}.slfind select{flex:0 1 170px}
 #slOpenList{height:min(42vh,340px);overflow-y:auto;margin:10px -6px 0;padding:0 6px;scrollbar-width:thin}#slOpenList>p{color:var(--muted);line-height:1.5;margin:12px 2px}#slicerView .slfile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px;background:none;border-color:transparent}#slicerView .slfile:hover:not(:disabled),#slicerView .slfile:focus-visible{background:var(--c2f2f2f)}.slfile .thumb{width:44px;height:44px;border-radius:7px;background:var(--c141414);display:grid;place-items:center;flex:none;overflow:hidden;color:var(--muted)}.slfile img{width:100%;height:100%;object-fit:contain}.slfile .who{display:grid;gap:2px;min-width:0;flex:1}.slfile .who>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slfile small{color:var(--muted);font-weight:400}#slOpenMore{width:100%;margin-top:6px}
-#slicerPrint{width:min(720px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box;padding:0 22px 20px;font-size:13px}.slsendhead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -22px 16px;padding:11px 12px 11px 22px;background:var(--panel);border-bottom:1px solid var(--edge)}.slsendhead h2{margin:0;font-size:15px}#slicerPrint .slsendhead button,#slicerPrint .slsendname button{background:none;border-color:transparent;padding:5px 9px;color:var(--muted);display:inline-grid;place-items:center}#slicerPrint .slicon{width:16px;height:16px}
-#slicerPrint h3{display:flex;align-items:center;gap:12px;font-size:13px;margin:18px 0 9px;color:var(--muted);font-weight:600}#slicerPrint h3:after{content:"";flex:1;border-top:1px solid var(--edge)}.slsendtop{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:center}.slsendpic{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;background:var(--c141414);overflow:hidden}.slsendpic img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}.slsendpic img[hidden],#slicerPrint [hidden]{display:none}.slsendinfo{min-width:0}.slsendname{display:flex;align-items:center;gap:4px;min-height:34px}.slsendname b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slsendname input{flex:1;min-width:0}.slsendstats{display:flex;gap:26px;margin-top:6px}.slsendstats span{display:grid;gap:1px}.slsendstats b{font-size:15px}#slicerPrint small{color:var(--muted);font-weight:400}
-.slsendprinter{display:flex;gap:8px;align-items:stretch}.slsendprinter .card{display:flex;align-items:center;gap:10px;border:1px solid var(--edge);border-radius:9px;padding:8px 10px;min-width:0}.slsendprinter .card:first-child{flex:1}.slsendprinter .card.plate{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}.slsendprinter .who{display:grid;gap:1px;min-width:0;flex:1;font-weight:600}.slsendprinter img,.slsendprinter .card>svg{width:36px;height:36px;object-fit:contain;border-radius:7px;flex:none}.slsendprinter .state{color:var(--yellow);font-size:12px;white-space:nowrap}.slsendprinter .state.ok{color:var(--green,#30a46c)}#slPrintRefresh{padding:0 10px;display:grid;place-items:center}
-.sltiles{display:flex;flex-wrap:wrap;gap:10px;padding:12px;border-radius:10px;background:var(--c141414)}.sltilebox{display:grid;gap:4px;justify-items:center;width:78px}.sltilebox small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}#slicerPrint .sltile{width:78px;padding:0;border:2px solid var(--edge);border-radius:8px;overflow:hidden;display:grid;background:var(--panel);box-sizing:border-box}#slicerPrint button.sltile:hover,#slicerPrint .sltile[aria-expanded=true]{border-color:var(--accent)}#slicerPrint button.sltile:disabled{opacity:1}.sltile .material{padding:4px 2px;font-size:12px;font-weight:600;text-align:center;border-bottom:1px solid var(--edge)}.sltile .from{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;color:var(--muted)}
-.slpickrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-top:8px;padding:9px 12px;border:1px solid var(--accent);border-radius:10px}.slpickrow .what{display:grid;gap:3px}.slpickrow .what>span{display:flex;align-items:center;gap:7px}#slicerPrint .slslots button{padding:2px;border:2px solid transparent;background:none;line-height:0;border-radius:9px}#slicerPrint .slslots button[aria-pressed=true]{border-color:var(--accent)}
-.sloptions{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--edge)}.sloptions:empty{display:none}.sloption{display:flex;align-items:center;justify-content:space-between;gap:10px}.sloption>span{display:grid;gap:1px;min-width:0}.sloption .slseg{flex:none}#slicerPrint .slseg button{border:0;border-radius:0;padding:6px 13px;font-size:12.5px;background:none}#slicerPrint .slseg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}#slPrintError{margin-top:10px}#slPrintError.soft{color:var(--yellow)}#slicerPrint .slcheck{margin-top:16px}#slicerPrint .actions{justify-content:flex-end}
-@media(max-width:600px){#slicerPrint{padding:0 14px 16px}.slsendhead{margin:0 -14px 12px;padding-left:14px}.slsendtop{grid-template-columns:1fr;gap:10px}.slsendpic{aspect-ratio:auto;height:150px}.slsendprinter{flex-wrap:wrap}.slsendprinter .card:first-child{flex:1 1 200px}.slsendprinter .card.plate{flex:1 1 100%;flex-direction:row;justify-content:space-between;align-items:center}.sloptions{grid-template-columns:1fr}#slicerPrint .actions{display:grid;grid-template-columns:1fr 1fr}}
+:is(#slicerPrint,#printMapping){width:min(720px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box;padding:0 22px 20px;font-size:13px}.slsendhead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -22px 16px;padding:11px 12px 11px 22px;background:var(--panel);border-bottom:1px solid var(--edge)}.slsendhead h2{margin:0;font-size:15px}:is(#slicerPrint,#printMapping) .slsendhead button,:is(#slicerPrint,#printMapping) .slsendname button{background:none;border-color:transparent;padding:5px 9px;color:var(--muted);display:inline-grid;place-items:center}:is(#slicerPrint,#printMapping) .slicon{width:16px;height:16px}
+:is(#slicerPrint,#printMapping) h3{display:flex;align-items:center;gap:12px;font-size:13px;margin:18px 0 9px;color:var(--muted);font-weight:600}:is(#slicerPrint,#printMapping) h3:after{content:"";flex:1;border-top:1px solid var(--edge)}.slsendtop{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:center}.slsendpic{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;background:var(--c141414);overflow:hidden}.slsendpic img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}.slsendpic img[hidden],:is(#slicerPrint,#printMapping) [hidden]{display:none}.slsendinfo{min-width:0}.slsendname{display:flex;align-items:center;gap:4px;min-height:34px}.slsendname b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slsendname input{flex:1;min-width:0}.slsendstats{display:flex;gap:26px;margin-top:6px}.slsendstats span{display:grid;gap:1px}.slsendstats b{font-size:15px}:is(#slicerPrint,#printMapping) small{color:var(--muted);font-weight:400}
+.slsendprinter{display:flex;gap:8px;align-items:stretch}.slsendprinter .card{display:flex;align-items:center;gap:10px;border:1px solid var(--edge);border-radius:9px;padding:8px 10px;min-width:0}.slsendprinter .card:first-child{flex:1}.slsendprinter .card.plate{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}.slsendprinter .who{display:grid;gap:1px;min-width:0;flex:1;font-weight:600}.slsendprinter img,.slsendprinter .card>svg{width:36px;height:36px;object-fit:contain;border-radius:7px;flex:none}.slsendprinter .state{color:var(--yellow);font-size:12px;white-space:nowrap}.slsendprinter .state.ok{color:var(--green,#30a46c)}:is(#slPrintRefresh,#fpRefresh){padding:0 10px;display:grid;place-items:center}
+.sltiles{display:flex;flex-wrap:wrap;gap:10px;padding:12px;border-radius:10px;background:var(--c141414)}.sltilebox{display:grid;gap:4px;justify-items:center;width:78px}.sltilebox small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}:is(#slicerPrint,#printMapping) .sltile{width:78px;padding:0;border:2px solid var(--edge);border-radius:8px;overflow:hidden;display:grid;background:var(--panel);box-sizing:border-box}:is(#slicerPrint,#printMapping) button.sltile:hover,:is(#slicerPrint,#printMapping) .sltile[aria-expanded=true]{border-color:var(--accent)}:is(#slicerPrint,#printMapping) button.sltile:disabled{opacity:1}.sltile .material{padding:4px 2px;font-size:12px;font-weight:600;text-align:center;border-bottom:1px solid var(--edge)}.sltile .from{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;color:var(--muted)}
+.slspools{position:fixed;inset:auto;margin:0;padding:5px;box-sizing:border-box;min-width:190px;max-width:calc(100vw - 16px);max-height:min(320px,calc(100dvh - 16px));overflow-y:auto;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:10px;box-shadow:0 8px 25px #0006;font-size:13px}.slspools:popover-open{display:grid;gap:2px}.slspools p{margin:0;padding:7px 8px;color:var(--muted);line-height:1.4}.slspools button.slspool{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px 8px;background:none;border:1px solid transparent;border-radius:7px;font-size:13px;color:inherit}.slspools button.slspool:hover,.slspools button.slspool:focus-visible{background:var(--c2f2f2f)}.slspools button.slspool[aria-checked=true]{border-color:var(--accent);background:var(--accent-tint)}
+.sloptions{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--edge)}.sloptions:empty{display:none}.sloption{display:flex;align-items:center;justify-content:space-between;gap:10px}.sloption>span{display:grid;gap:1px;min-width:0}.sloption .slseg{flex:none}:is(#slicerPrint,#printMapping) .slseg button{border:0;border-radius:0;padding:6px 13px;font-size:12.5px;background:none}:is(#slicerPrint,#printMapping) .slseg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}:is(#slPrintError,#fpError){margin-top:10px}:is(#slPrintError,#fpError).soft{color:var(--yellow)}:is(#slicerPrint,#printMapping) .slcheck{margin-top:16px}:is(#slicerPrint,#printMapping) .actions{justify-content:flex-end}
+@media(max-width:600px){:is(#slicerPrint,#printMapping){padding:0 14px 16px}.slsendhead{margin:0 -14px 12px;padding-left:14px}.slsendtop{grid-template-columns:1fr;gap:10px}.slsendpic{aspect-ratio:auto;height:150px}.slsendprinter{flex-wrap:wrap}.slsendprinter .card:first-child{flex:1 1 200px}.slsendprinter .card.plate{flex:1 1 100%;flex-direction:row;justify-content:space-between;align-items:center}.sloptions{grid-template-columns:1fr}:is(#slicerPrint,#printMapping) .actions{display:grid;grid-template-columns:1fr 1fr}}
 .slcheck{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
 .slfilament{width:min(520px,calc(100vw - 24px));max-width:none;padding:18px;box-sizing:border-box;font-size:13px}.slfilament h2{margin:0;font-size:16px;display:flex;gap:9px;align-items:center}.slfilament .formbody{height:min(58vh,520px);overflow-y:auto;padding:0 12px;margin:0 -12px}.slfilament input:not([type=checkbox]),.slfilament select{padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box}
 @media(max-width:980px){.slwork{display:flex;flex-direction:column;height:auto;min-height:0}.slstage{height:58vh;min-height:380px;order:0;overflow:visible;border-radius:12px}.slstage canvas{border-radius:12px}.slside{order:1;overflow:visible}.sltop{flex-wrap:wrap}.sltop #slName{order:-1;width:100%;flex:1 1 100%}.sltop .slgo{flex:1 1 40%}.slinfo{left:12px;bottom:52px}.slalerts{top:auto;bottom:84px}.slresult{position:static;width:auto;max-height:none;margin-top:calc(58vh + 10px)}.slwork.previewing .slstage{height:auto;min-height:0;background:none;border:0}.slwork.previewing .slstage canvas{height:58vh;background:var(--c151515)}.slwork.previewing .sllayers{bottom:auto;height:calc(58vh - 20px)}.slwork.previewing .slviews{bottom:auto;top:calc(58vh - 48px)}.slwork.previewing .slinfo{display:none}.slstage .slsheets{right:auto;left:10px;bottom:56px;max-width:calc(100% - 20px)}.slstage.sheets .slinfo{bottom:102px}.slstage.sheets .slalerts{bottom:134px}.slwork.previewing .slsheets{bottom:auto;top:calc(58vh - 92px);max-width:calc(100% - 70px)}.previewing .sheets .slresult{max-height:none}.slwork.previewing .slside{display:none}.slformtabs{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.slformtabs button{flex:none}.slstage{margin-bottom:var(--gizmo,0px)}.slgizmo{top:calc(100% + 8px);left:0;right:0;max-width:none;padding:8px 10px}}
+#fpPlate{padding:3px 6px;font-size:13px;border-radius:7px}#printPlatePanel button{flex:none}
 `;
 const toolButton=(id,name,label)=>`<button type="button" id="${id}" title="${label}" aria-label="${label}" data-icon-name="${name}"></button>`;
 const markup=`
@@ -111,7 +111,7 @@ const markup=`
   <div class="slsendname"><b id="slPrintName"></b><input id="slPrintRename" maxlength="120" aria-label="Project name" hidden><button type="button" id="slPrintEdit" title="Rename" aria-label="Rename" data-icon-name="pencil"></button></div>
   <div class="slsendstats"><span><small>Time</small><b id="slPrintTime"></b></span><span><small>Filament</small><b id="slPrintGrams"></b></span></div>
   <h3>Printer</h3><div class="slsendprinter"><div class="card" id="slPrintPrinter"></div><button type="button" id="slPrintRefresh" title="Check the printer again" aria-label="Check the printer again" data-icon-name="rotate"></button><div class="card plate"><small>Plate</small><span id="slPrintPlate"></span></div></div></div></div>
- <h3>Filament</h3><div class="sltiles" id="slPrintSlots"></div><div class="slpickrow" id="slPrintPick" hidden></div>
+ <h3>Filament</h3><div class="sltiles" id="slPrintSlots"></div>
  <div class="sloptions" id="slPrintOptions"></div>
  <label class="slcheck"><input type="checkbox" id="slPrintClear">The build plate is clean and empty</label><p class="slerror" id="slPrintError" role="status" hidden></p>
  <div class="actions"><button type="button" id="slPrintSend">Send without printing</button><button type="button" class="primary" id="slPrintStart" disabled>Print</button></div></dialog>`;
@@ -379,8 +379,9 @@ function settle(){
 function placeTower(){const s=towerShape(),spot=freeSpot(s.w,s.d,[...blockedBox(),...itemsOn().map(i=>boxOf(i,6))],3);const c=spot||[options.bed.x+options.bed.width-s.w/2-3,options.bed.y+options.bed.depth-s.d/2-3];ui.tower={x:c[0]-s.w/2-s.dx,y:c[1]-s.d/2-s.dy}}
 
 // ---- page ----
+let styled=false;const addStyle=()=>{if(!styled){styled=true;document.head.append(el('style',{textContent:css}))}};
 function build(){
- if(built)return;built=true;document.head.append(el('style',{textContent:css}));$id('slicerView').innerHTML=markup;for(const b of $id('slicerView').querySelectorAll('[data-icon-name]'))b.append(icon(b.dataset.iconName));
+ if(built)return;built=true;addStyle();$id('slicerView').innerHTML=markup;for(const b of $id('slicerView').querySelectorAll('[data-icon-name]'))b.append(icon(b.dataset.iconName));
  view=createViewer($id('slCanvas'));
  let pickFresh=false;const choose=fresh=>{if(!uploading&&!busyJob){pickFresh=fresh;$id('slFile').click()}};
  $id('slChoose').onclick=()=>choose(false);$id('slBrowse').onclick=()=>openPicker(false);$id('slAdd').onclick=()=>openPicker(false);$id('slOpen').onclick=()=>openPicker(true);
@@ -607,10 +608,10 @@ function renderSheets(){
  const now=tabs.children[ui.at-1];if(many&&now)tabs.scrollLeft=now.offsetLeft-tabs.clientWidth/2+now.offsetWidth/2;
 }
 /** The loaded spools as buttons, with the one this model colour prints from marked. */
-function slotPicker(c,colors,disabled=false){
- const slots=el('span',{className:'slslots'});slots.setAttribute('role','group');slots.setAttribute('aria-label','Filament for '+c.name);
- for(const s of options.slots){if(!s.loaded)continue;const b=el('button',{type:'button',disabled,title:s.external?'External spool':[s.label,s.vendor,s.name].filter(Boolean).join(' · ')},badge(s.label,s.color));b.setAttribute('aria-pressed',String(ui.colors[c.id]===s.id));b.setAttribute('aria-label',s.label);b.onclick=()=>{ui.colors[c.id]=s.id;if(s.external||slotOf(ui.colors[colors.find(x=>x!==c)?.id])?.external)for(const x of colors)if(!!slotOf(ui.colors[x.id])?.external!==!!s.external)ui.colors[x.id]=s.id;commit()};slots.append(b)}
- return slots;
+/** Dropdown rows for one model colour. The external spool cannot be mixed with the box, so it takes every colour. */
+function spoolRows(c,colors,after=()=>{}){
+ return options.slots.filter(s=>s.loaded).map(s=>({spool:s,on:ui.colors[c.id]===s.id,note:s.external?'External spool':options.filaments.find(f=>f.id===(ui.filaments[s.id]??s.preset))?.name||spoolNote(s),pick:()=>{
+  ui.colors[c.id]=s.id;if(s.external||slotOf(ui.colors[colors.find(x=>x!==c)?.id])?.external)for(const x of colors)if(!!slotOf(ui.colors[x.id])?.external!==!!s.external)ui.colors[x.id]=s.id;commit();after()}}));
 }
 function renderFilaments(){
  const used=ok_()?usedSlots():[];
@@ -707,12 +708,11 @@ async function send(note=t=>{$id('slSend').textContent=t}){
  if(value.send?.state!=='done')throw Error(value.send?.error||'Could not send the file');if(value.send.seq!==seq)throw Error('This project was sliced again. Try once more.');return value.send.filename;
 }
 // ---- Send print job ----
-let job_=null; // the open window: {state, idle, error, options, timelapse, pick, naming, busy}
+let job_=null; // the open window: {state, idle, error, options, timelapse, naming, busy}
 const sendOpen=()=>!!job_&&$id('slicerPrint').open;
 const REMEMBER='printCenterTimelapse:';
 async function openPrint(){
- let timelapse=false;try{timelapse=localStorage.getItem(REMEMBER+ui.printer)==='1'}catch{}
- job_={state:'',idle:false,error:'',options:{},timelapse,pick:null,box:null,naming:false,busy:'',result:projectState.job.result};
+ job_={state:'',idle:false,error:'',options:{},timelapse:recall(ui.printer),box:null,naming:false,busy:'',result:projectState.job.result};
  $id('slPrintClear').checked=false;$id('slicerPrint').showModal();renderSend();await checkPrinter();
 }
 async function checkPrinter(){
@@ -722,16 +722,40 @@ async function checkPrinter(){
  }catch(e){mine.state='Offline';mine.error=e.message}
  if(job_===mine)renderSend();
 }
-/** One model colour as a tile: its material on its own colour, and the spool it prints from. */
-function colorTile(c){
- const s=slotOf(ui.colors[c.id]),[r,g,b]=rgb(c.hex),top=el('span',{className:'material',textContent:s?.material||options.filaments.find(f=>f.id===(ui.filaments[s?.id]??s?.preset))?.type||'—'});top.style.background=c.hex;top.style.color=r*.3+g*.59+b*.11>.55?'#111':'#fff';
- const tile=el('button',{type:'button',className:'sltile',title:c.name+' prints from '+(s?.label||'no spool'),disabled:busyJob||!!job_.busy},top,el('span',{className:'from'},badge(s?.label||'?',s?.color),icon('down')));tile.setAttribute('aria-label',tile.title+'. Change');tile.setAttribute('aria-expanded',String(job_.pick===c.id));
- tile.onclick=()=>{job_.pick=job_.pick===c.id?null:c.id;renderSend();[...$id('slPrintSlots').querySelectorAll('.sltile')][usedColors().findIndex(x=>x.id===c.id)]?.focus()};return el('div',{className:'sltilebox'},tile,el('small',{textContent:c.name,title:c.name}));
+/** A dropdown of spools under a button. rows: [{spool, note, on, pick}]; empty: text shown when there are none. */
+let spoolList=null,spoolShut={key:null,at:0};
+function closeSpools(){if(spoolList?.matches(':popover-open'))spoolList.hidePopover()}
+const spoolsOpen=key=>!!spoolList?.matches(':popover-open')&&spoolList.key===key;
+function openSpools(anchor,key,label,rows,empty=''){
+ if(spoolShut.key===key&&performance.now()-spoolShut.at<300){spoolShut.key=null;return} // this press just closed it
+ closeSpools();addStyle();const list=spoolList=el('div',{className:'slspools'});list.key=key;list.setAttribute('popover','auto');list.setAttribute('role','menu');list.setAttribute('aria-label',label);
+ list.append(...rows.map(r=>{const b=el('button',{type:'button',className:'slspool'},badge(r.spool.label,r.spool.color),el('span',{textContent:r.note}));b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(!!r.on));b.onclick=()=>{list.hidePopover();r.pick()};return b}));if(!rows.length)list.append(el('p',{textContent:empty}));
+ list.addEventListener('beforetoggle',e=>{if(e.newState==='closed'){spoolShut={key,at:performance.now()};for(const b of document.querySelectorAll('[data-spools][aria-expanded=true]'))b.setAttribute('aria-expanded','false')}});
+ list.addEventListener('toggle',e=>{if(e.newState==='closed')list.remove()});
+ list.onkeydown=e=>{const all=[...list.querySelectorAll('button')],step={ArrowDown:1,ArrowUp:-1}[e.key];if(step&&all.length){e.preventDefault();all[(all.indexOf(document.activeElement)+step+all.length)%all.length].focus()}};
+ const home=anchor.closest('dialog')||document.body;home.append(list);list.showPopover();const a=anchor.getBoundingClientRect(),w=list.offsetWidth,h=list.offsetHeight,below=a.bottom+5;
+ list.style.left=clamp(a.left,8,Math.max(8,innerWidth-w-8))+'px';list.style.top=(below+h>innerHeight-8&&a.top-h-5>8?a.top-h-5:Math.min(below,Math.max(8,innerHeight-h-8)))+'px';
+ anchor.setAttribute('aria-expanded','true');(list.querySelector('[aria-checked=true]')||list.querySelector('button'))?.focus();
 }
-function onOff(label,tip,value,set,disabled){
- const seg=el('div',{className:'slseg'});seg.setAttribute('role','group');seg.setAttribute('aria-label',label);for(const [text,on] of [['On',true],['Off',false]]){const b=el('button',{type:'button',textContent:text,disabled:!!disabled});b.setAttribute('aria-pressed',String(value===on));b.onclick=()=>{if(value!==on){set(on);renderSend()}};seg.append(b)}
+const spoolNote=s=>s.external?'External spool':[s.vendor,s.name||s.material].filter(Boolean).join(' ')||'Loaded';
+/** One colour as a tile: its material on its own colour, and the spool it prints from. */
+function spoolTile({key,hex,material,name,spool,disabled=false,onclick}){
+ const [r,g,b]=rgb(hex),top=el('span',{className:'material',textContent:material||'—'});if(hex){top.style.background=hex;top.style.color=r*.3+g*.59+b*.11>.55?'#111':'#fff'}
+ const from=el('span',{className:'from'},badge(spool?.label||'?',spool?.color)),tile=el(onclick?'button':'div',{className:'sltile'},top,from);
+ if(onclick){from.append(icon('down'));tile.type='button';tile.disabled=disabled;tile.title=name+' prints from '+(spool?.label||'no spool');tile.setAttribute('aria-label',tile.title+'. Change');tile.dataset.spools=key;tile.setAttribute('aria-haspopup','menu');tile.setAttribute('aria-expanded',String(spoolsOpen(key)));tile.onclick=()=>onclick(tile)}
+ return el('div',{className:'sltilebox'},tile,el('small',{textContent:name,title:name}));
+}
+function colorTile(c){
+ const s=slotOf(ui.colors[c.id]),key='send:'+c.id;
+ return spoolTile({key,hex:c.hex,material:s?.material||options.filaments.find(f=>f.id===(ui.filaments[s?.id]??s?.preset))?.type,name:c.name,spool:s,disabled:busyJob||!!job_.busy,onclick:tile=>openSpools(tile,key,'Spool for '+c.name,spoolRows(c,usedColors(),()=>focusTile('slPrintSlots',key)),'No spools are loaded.')});
+}
+const focusTile=(id,key)=>[...$id(id).querySelectorAll('[data-spools]')].find(b=>b.dataset.spools===key)?.focus();
+function onOff(label,tip,value,set,disabled,refresh=renderSend){
+ const seg=el('div',{className:'slseg'});seg.setAttribute('role','group');seg.setAttribute('aria-label',label);for(const [text,on] of [['On',true],['Off',false]]){const b=el('button',{type:'button',textContent:text,disabled:!!disabled});b.setAttribute('aria-pressed',String(value===on));b.onclick=()=>{if(value!==on){set(on);refresh()}};seg.append(b)}
  return el('div',{className:'sloption'},el('span',{},el('span',{textContent:label}),el('small',{textContent:tip})),seg);
 }
+const IDLE=['standby','complete','completed','cancelled','ready'];
+const recall=id=>{try{return localStorage.getItem(REMEMBER+id)==='1'}catch{return false}},remember=(id,on)=>{try{localStorage.setItem(REMEMBER+id,on?'1':'0')}catch{}};
 function renderSend(){
  if(!sendOpen()||!ready()||!projectState)return;const j=job_,target=printer(),same=fresh();if(same)j.result=projectState.job.result;const r=j.result,colors=usedColors(),lock=busyJob||!!j.busy;
  const picture='/api/slicer/image?id='+project+'&seq='+projectState.job.seq,image=$id('slPrintImage');if(same&&image.dataset.src!==picture){image.dataset.src=picture;image.hidden=false;image.src=picture}
@@ -740,9 +764,8 @@ function renderSend(){
  $id('slPrintPrinter').replaceChildren(...printerRow(target),el('span',{className:'state'+(j.idle?' ok':''),textContent:j.state}));$id('slPrintPlate').textContent=options.plates.find(p=>p.id===ui.plate)?.name||'';$id('slPrintRefresh').disabled=!!j.busy||j.state==='Checking…';
  const spare=same?r.filaments.filter(f=>!colorsOn(projectState.plan.slots.find(x=>x.tool===f.slot)).length):[];
  $id('slPrintSlots').replaceChildren(...colors.map(colorTile),...spare.map(f=>{const s=projectState.plan.slots.find(x=>x.tool===f.slot);return el('div',{className:'sltilebox'},el('div',{className:'sltile'},el('span',{className:'material',textContent:f.type}),el('span',{className:'from'},badge(s?.label||'?',s?.color||f.color))),el('small',{textContent:'Supports'}))}));
- const chosen_=colors.find(c=>c.id===j.pick),pick=$id('slPrintPick');pick.hidden=!chosen_;if(chosen_){const s=slotOf(ui.colors[chosen_.id]);pick.replaceChildren(el('span',{className:'what'},el('span',{},dot(chosen_.hex),' '+chosen_.name+' prints from'),el('small',{textContent:s?s.label+' · '+(options.filaments.find(f=>f.id===(ui.filaments[s.id]??s.preset))?.name||s.material):'No spool'})),slotPicker(chosen_,colors,lock))}
  const rows=[],ext=options.slots.find(s=>s.external&&s.loaded),boxed=options.slots.some(s=>!s.external&&s.loaded);
- if(target.profile!=='bambu-x2d')rows.push(onOff('Timelapse','Recorded by Print Center',j.timelapse,v=>{j.timelapse=v;try{localStorage.setItem(REMEMBER+target.id,v?'1':'0')}catch{}},j.busy));
+ if(target.profile!=='bambu-x2d')rows.push(onOff('Timelapse','Recorded by Print Center',j.timelapse,v=>{j.timelapse=v;remember(target.id,v)},j.busy));
  if('bed_leveling'in j.options)rows.push(onOff('Auto bed leveling','Off uses the saved bed mesh',j.options.bed_leveling,v=>{j.options.bed_leveling=v},j.busy));
  if(ext&&boxed){const on=!colors.some(c=>slotOf(ui.colors[c.id])?.external);rows.push(onOff('Enable box',colors.length>1?'Off prints everything from the external spool':'Off uses the external spool',on,v=>{if(v){for(const c of colors){delete ui.colors[c.id];if(j.box?.[c.id]!=null)ui.colors[c.id]=j.box[c.id]}autoMap()}else{j.box=Object.fromEntries(colors.map(c=>[c.id,ui.colors[c.id]]));for(const c of colors)ui.colors[c.id]=ext.id}commit()},lock))}
  if('polar_cooler'in j.options)rows.push(onOff('Polar cooler','Stays set on the printer',j.options.polar_cooler,v=>{j.options.polar_cooler=v},j.busy));
@@ -765,6 +788,95 @@ async function startPrint(){
   await api('/api/control',body);$id('slicerPrint').close();toast('Print started on '+target.name);location.hash='printer='+encodeURIComponent(target.id);
  }catch(e){j.error=e.message}
  j.busy='';renderSend();
+}
+
+// ---- Start print: a file already on the printer, in the same window ----
+let file_=null; // {target, filename, kind, state, idle, error, ready, filaments, slots, mapping, external, options, timelapse, busy, plates, plate, meta}
+const fileOpen=()=>!!file_&&$id('printMapping').open;
+const sameType=(a,b)=>String(a||'').toUpperCase()===String(b||'').toUpperCase();
+function wireFilePrint(){
+ if(wireFilePrint.done)return;wireFilePrint.done=true;addStyle();const box=$id('printMapping');for(const b of box.querySelectorAll('[data-icon-name]'))b.append(icon(b.dataset.iconName));
+ const close=()=>{if(!file_?.busy)box.close()};$id('fpClose').onclick=$id('fpCancel').onclick=close;box.addEventListener('cancel',e=>{if(file_?.busy)e.preventDefault()});box.addEventListener('close',()=>{file_=null});
+ $id('fpClear').onchange=renderFile;$id('fpRefresh').onclick=()=>checkFile();$id('fpStart').onclick=startFile;$id('fpImage').onerror=()=>{$id('fpImage').hidden=true};
+ $id('fpPlate').onchange=()=>{const j=file_;j.plate=+$id('fpPlate').value;usePlate(j);renderFile()};
+}
+window.openFilePrint=filename=>{
+ const target=printerList.find(p=>p.id===selectedPrinter);if(!target)return;wireFilePrint();
+ const j=file_={target,filename,kind:'plain',state:'',idle:false,error:'',ready:false,filaments:[],slots:[],mapping:{},external:null,options:{},timelapse:recall(target.id),busy:'',plates:[],plate:0,meta:null};
+ const name=filename.split('/').pop().replace(/(\.gcode)?\.3mf$|\.(gcode|gco|g)$/i,''),image=$id('fpImage');$id('fpName').textContent=name;$id('fpName').title=filename;image.hidden=false;image.src=scoped('/api/thumbnail?filename='+encodeURIComponent(filename)+'&preview=plate-aware-2',target.id);
+ $id('fpClear').checked=false;preparePrintPlate();$id('printMapping').showModal();renderFile();
+ readFileMetadata(filename,target.id).then(meta=>{if(file_!==j||!meta)return;j.meta=meta;if(j.kind==='plain'&&j.ready)j.filaments=fileFilaments(j);renderFile()});
+ return checkFile();
+};
+/** What a plain G-code file says it prints with, by tool. Printers name these fields differently. */
+function fileFilaments(j){
+ const m=j.meta||{},list=v=>Array.isArray(v)?v:typeof v==='string'&&v?v.split(';'):[],types=list(m.filament_type),colors=list(m.filament_colors??m.preset_colours??m.filament_colours??m.extruder_colors),weights=list(m.filament_weights).map(Number);
+ let used=list(m.used_extruders).length?list(m.used_extruders):list(m.referenced_tools);if(!used.length&&weights.some(w=>w>0))used=weights.map((w,i)=>w>0?i:-1).filter(i=>i>=0);if(!used.length)used=types.map((_,i)=>i);
+ return used.map(Number).filter(Number.isInteger).map(n=>({id:n,name:'Filament '+(n+1),type:(types[n]||types[0]||'').trim(),hex:/^#?[0-9a-f]{6}/i.test(colors[n]||'')?materialHex(colors[n]):''}));
+}
+const spools=(j,f)=>j.slots.filter(s=>s.loaded&&!s.external&&sameType(s.material,f.type));
+/** Gives every colour the closest loaded spool of its material. The Q2 box needs a different spool for each. */
+function matchSpools(j){
+ const taken=new Set();for(const f of j.filaments)if(spools(j,f).some(s=>s.id===j.mapping[f.id])&&!taken.has(j.mapping[f.id]))taken.add(j.mapping[f.id]);else delete j.mapping[f.id];
+ for(const f of j.filaments){if(j.mapping[f.id]!=null)continue;const near=spools(j,f).sort((a,b)=>distance(f.hex,a.color)-distance(f.hex,b.color)),pick=near.find(s=>!taken.has(s.id))||(j.kind==='bambu'?near[0]:null);if(pick){j.mapping[f.id]=pick.id;taken.add(pick.id)}}
+}
+function usePlate(j){j.mapping={};j.filaments=(j.plates.find(p=>p.id===j.plate)?.filaments||[]).map(f=>({id:f.id,name:'Filament '+f.id,type:f.type,hex:materialHex(f.color)}));matchSpools(j)}
+async function checkFile(){
+ const j=file_,id=encodeURIComponent(j.target.id),q='printer='+id+'&filename='+encodeURIComponent(j.filename),profile=j.target.profile;j.state='Checking…';j.idle=false;j.error='';renderFile();
+ try{
+  const live=await api('/api/status?printer='+id);if(file_!==j)return;const status=live.status||{},now=status.print_stats?.state;if(live.error&&!now)throw Error(live.error);
+  j.idle=IDLE.includes(now);j.state=j.idle?'Ready':now?now[0].toUpperCase()+now.slice(1):'Not ready';if(!j.idle)j.error=j.target.name+' is '+(now||'not ready')+'. Wait until it is idle.';
+  const boxed=!!status.multi_color_controller?.hardware?.connected;j.kind=profile==='bambu-x2d'?'bambu':boxed?'box':'plain';
+  const extras=status.box_extras||{};j.externalLoaded=extras.e_endstop_state===1&&extras.b_endstop_state!==0;
+  const [found,plan,extra]=await Promise.all([slicable().includes(j.target)?api('/api/slicer/options?printer='+id).catch(()=>null):null,
+   j.ready||j.kind==='plain'?null:api((j.kind==='bambu'?'/api/bambu-print-plan?':'/api/print-plan?')+q),
+   profile==='qidi-q2'&&/\.gcode\.3mf$/i.test(j.filename)?api('/api/slicer/start-options?printer='+id).catch(()=>({})):{}]);
+  if(file_!==j)return;j.slots=found&&!found.offline?found.slots:[];j.options={...extra,...j.options};
+  if(plan&&j.kind==='bambu'){if(!plan.plates?.length)throw Error('No sliced plate found. Export a sliced 3MF from Bambu Studio.');j.plates=plan.plates;j.plate=plan.plates[0].id;usePlate(j)}
+  else if(plan)j.filaments=plan.filaments.map(f=>({id:f.tool,name:'Filament '+(f.tool+1),type:f.type,hex:materialHex(f.color)}));
+  else if(j.kind==='plain')j.filaments=fileFilaments(j);
+  j.external=j.kind==='box'&&j.filaments.length===1?j.slots.find(s=>s.external)||null:null;j.ready=true;if(j.kind!=='plain')matchSpools(j);
+ }catch(e){if(file_!==j)return;j.error=e.message;if(j.state==='Checking…')j.state='Offline'}
+ renderFile();
+}
+/** Why this print cannot start as it is set up, or ''. */
+function fileProblem(j){
+ if(!j.ready)return'';if(j.useExternal)return j.externalLoaded?'':'Load the external spool before starting.';if(j.kind==='plain')return'';
+ if(!j.filaments.length)return'This file does not say which filaments it needs. Slice it again and re-upload it.';
+ const missing=j.filaments.filter(f=>j.mapping[f.id]==null);return missing.length?'Load '+[...new Set(missing.map(f=>f.type))].join(' and ')+(j.kind==='bambu'?' in the AMS':' in the box')+' for '+missing.map(f=>f.name).join(', ')+(j.kind==='box'&&j.filaments.length>1?'. Each color needs its own spool.':'.'):'';
+}
+/** Dropdown rows for one filament of the file: spools of its material. Taking another colour's spool swaps the two. */
+function fileRows(j,f){
+ const after=()=>{renderFile();focusTile('fpSlots','file:'+f.id)},rows=spools(j,f).map(s=>({spool:s,note:spoolNote(s),on:!j.useExternal&&j.mapping[f.id]===s.id,pick:()=>{
+  const now=j.slots.find(x=>x.id===j.mapping[f.id]),other=j.kind==='box'&&j.filaments.find(x=>x!==f&&j.mapping[x.id]===s.id);if(other){if(now&&spools(j,other).includes(now))j.mapping[other.id]=now.id;else delete j.mapping[other.id]}
+  j.useExternal=false;j.mapping[f.id]=s.id;after()}}));
+ if(j.external)rows.push({spool:j.external,note:'External spool',on:!!j.useExternal,pick:()=>{j.useExternal=true;after()}});return rows;
+}
+function renderFile(){
+ if(!fileOpen())return;const j=file_,lock=!!j.busy,m=j.meta,first=!j.plates.length||j.plate===Math.min(...j.plates.map(p=>p.id)),slot=id=>j.slots.find(s=>s.id===id);
+ $id('fpTime').textContent=first&&m?.estimated_time>0?duration(m.estimated_time):'—';$id('fpGrams').textContent=first&&m?.filament_weight_total>0?(+m.filament_weight_total).toFixed(1)+' g':'—';
+ $id('fpPrinter').replaceChildren(...printerRow(j.target),el('span',{className:'state'+(j.idle?' ok':''),textContent:j.state}));$id('fpRefresh').disabled=lock||j.state==='Checking…';
+ const plates=j.plates.length>1,nozzle=[].concat(m?.nozzle_diameter??[])[0],pick=$id('fpPlate');$id('fpPlateCard').hidden=!plates&&!nozzle;$id('fpPlateLabel').textContent=plates?'Plate':'Nozzle';$id('fpNozzle').textContent=plates?'':nozzle?nozzle+' mm':'';pick.hidden=!plates;pick.disabled=lock;
+ if(plates&&pick.options.length!==j.plates.length)pick.replaceChildren(...j.plates.map(p=>el('option',{value:p.id,textContent:'Plate '+p.id})));if(plates)pick.value=j.plate;
+ const fixed=j.kind==='plain',tiles=j.filaments.map(f=>spoolTile({hex:f.hex,material:f.type,name:f.name,spool:fixed?j.target.profile==='snapmaker-u1'?{label:'T'+(f.id+1),color:slot(f.id)?.color}:{label:'Ext'}:j.useExternal?j.external:slot(j.mapping[f.id]),key:'file:'+f.id,disabled:lock,
+  onclick:fixed||j.useExternal&&!j.external?null:tile=>openSpools(tile,'file:'+f.id,'Spool for '+f.name,fileRows(j,f),'No '+f.type+' is loaded.')}));
+ $id('fpSlots').replaceChildren(...tiles.length?tiles:[el('small',{textContent:j.ready?fixed?'Prints with the filament loaded in the printer.':'No filament details in this file.':j.state==='Checking…'?'Reading the file’s colors…':'Not available.'})]);
+ const rows=[],set=k=>v=>{j.options[k]=v};
+ if(j.kind!=='bambu')rows.push(onOff('Timelapse',j.target.timelapse_mode==='layer'?'One photo each layer, by Print Center':'One photo every 10 seconds, by Print Center',j.timelapse,v=>{j.timelapse=v;remember(j.target.id,v)},lock,renderFile));
+ if('bed_leveling'in j.options)rows.push(onOff('Auto bed leveling','Off uses the saved bed mesh',j.options.bed_leveling,set('bed_leveling'),lock,renderFile));
+ if(j.external)rows.push(onOff('Enable box','Off uses the external spool',!j.useExternal,v=>{j.useExternal=!v},lock,renderFile));
+ if('polar_cooler'in j.options)rows.push(onOff('Polar cooler','Stays set on the printer',j.options.polar_cooler,set('polar_cooler'),lock,renderFile));
+ $id('fpOptions').replaceChildren(...rows);
+ const wrong=fixed&&j.target.profile==='snapmaker-u1'?j.filaments.filter(f=>f.type&&slot(f.id)?.material&&!sameType(slot(f.id).material,f.type)):[],problem=fileProblem(j),note=j.error||problem||(wrong.length?wrong.map(f=>'T'+(f.id+1)+' holds '+slot(f.id).material+', but this file needs '+f.type).join('. ')+'.':''),error=$id('fpError');
+ error.hidden=!note||lock;error.textContent=note;error.classList.toggle('soft',!j.error&&!problem);
+ $id('fpClear').disabled=$id('fpCancel').disabled=$id('fpClose').disabled=lock;const go=$id('fpStart');go.textContent=j.busy||'Print';go.disabled=lock||!j.ready||!j.idle||!!problem||!$id('fpClear').checked;
+}
+async function startFile(){
+ const j=file_;if(!j||$id('fpStart').disabled)return;j.error='';j.busy='Starting…';renderFile();const body={action:'start',printer:j.target.id,filename:j.filename,plate_confirmed:true};
+ if(j.kind==='bambu')Object.assign(body,{plate:j.plate,use_ams:true,ams_mapping:{...j.mapping}});
+ else Object.assign(body,{timelapse:j.timelapse,use_box:j.kind==='box'&&!j.useExternal,mapping:j.kind==='box'&&!j.useExternal?{...j.mapping}:{}},j.options);
+ try{await api('/api/control',body);j.busy='';$id('printMapping').close();toast('Print started on '+j.target.name);if(j.timelapse&&selectedPrinter===j.target.id)loadTimelapses();return}catch(e){j.error=e.message.replace(/[.!]?\s*$/,'.')+' Check the printer before trying again.'}
+ j.busy='';renderFile();
 }
 
 // ---- 3D view (WebGL 2, drawn only when something changes) ----
