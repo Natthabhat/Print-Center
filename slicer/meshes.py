@@ -238,17 +238,21 @@ def read_settings(archive):
     """Object and part settings from an OrcaSlicer, Bambu Studio or PrusaSlicer project."""
     names, objects, plates = set(archive.namelist()), {}, {}
     if 'Metadata/model_settings.config' in names:
-        obj = part = plate = None
+        obj = part = plate = member = None
 
         def start(tag, a):
-            nonlocal obj, part, plate
+            nonlocal obj, part, plate, member
             if tag == 'object': obj, part = objects.setdefault(a.get('id'), {'meta': {}, 'parts': {}, 'ranges': []}), None
             elif tag == 'part' and obj is not None: part = obj['parts'].setdefault(a.get('id'), {'subtype': a.get('subtype', 'normal_part')})
             elif tag == 'plate': plate, obj = {}, None
             elif tag == 'metadata':
                 if plate is not None:
                     plate[a.get('key')] = a.get('value')
-                    if a.get('key') == 'object_id': plates.setdefault(a.get('value'), int(plate.get('plater_id') or 1))
+                    number = int(plate.get('plater_id') or 1)
+                    if a.get('key') == 'object_id':
+                        member = a.get('value')
+                        plates.setdefault(member, number)
+                    elif a.get('key') == 'instance_id': plates[member, a.get('value')] = number  # copies can be on different plates
                 elif part is not None: part[a.get('key')] = a.get('value')
                 elif obj is not None: obj['meta'][a.get('key')] = a.get('value')
 
@@ -331,7 +335,7 @@ def read_3mf(path):
             config = settings.get(key, {'meta': {}, 'parts': {}, 'ranges': []})
             meta = config['meta']
             obj = {'name': (meta.get('name') or file.objects.get(key, {}).get('name') or 'Object %d' % (len(objects) + 1))[:80],
-                   'plate': plates.get(key, 1), 'printable': printable, 'parts': []}
+                   'plate': plates.get((key, str(seen[key])), plates.get(key, 1)), 'printable': printable, 'parts': []}
             seen[key] += 1
             for leaf, owner, raw, local in leaves(file, key, transform):
                 if raw['type'] in ('support', 'other'): continue

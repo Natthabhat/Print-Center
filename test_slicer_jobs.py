@@ -91,7 +91,7 @@ class SlicerTests(unittest.TestCase):
 
     def test_bad_choices_are_refused(self):
         bad = [{'colors': {'1': 3, '2': 0}}, {'colors': {'1': 1}}, {'colors': {'1': 16, '2': 0}}, {'filaments': {}}, {'colors': {'1': 2, '2': 2}, 'filaments': {'2': self.data['filaments']['0']}},
-               {'process': '../x'}, {'plate': 'x'}, {'objects': []}, {'objects': [thing(matrix=[[0, 0, 0]] * 3)]}, {'objects': [thing(matrix=[[float('nan'), 0, 0], [0, 1, 0], [0, 0, 1]])]},
+               {'process': '../x'}, {'plate': 'x'}, {'sheet': 0}, {'sheet': '2'}, {'sheet': True}, {'objects': []}, {'objects': [thing(matrix=[[0, 0, 0]] * 3)]}, {'objects': [thing(matrix=[[float('nan'), 0, 0], [0, 1, 0], [0, 0, 1]])]},
                {'objects': [thing(matrix=[[-1, 0, 0], [0, 1, 0], [0, 0, 1]])]}, {'objects': [thing(x=None)]}, {'objects': [thing(x=400)]}, {'objects': [thing(y=float('inf'))]}, {'objects': [thing()] * 101}, {'objects': [thing(id=9)]},
                {'objects': [thing(settings={'enable_prime_tower': '0'})]}, {'tower': {'x': 1}}, {'tower': {'x': 900, 'y': 0}},
                *({'settings': {k: v}} for k, v in (('wall_loops', '2.5'), ('wall_loops', 2), ('wall_loops', '-1'), ('sparse_infill_density', '101%'), ('sparse_infill_pattern', 'x;y'), ('layer_height', '2'), ('machine_start_gcode', 'M112'), ('post_process', 'x'), ('nozzle_temperature', '200'))),
@@ -135,6 +135,9 @@ class SlicerTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.slicer.result(self.key)
         self.run_slice(); self.finish()
         self.assertEqual(self.slicer.result(self.key)[1], 'my part.gcode.3mf')
+        self.assertIsNone(self.slicer.state(self.key)['plan']['sheet'])
+        self.run_slice(sheet=2); self.finish()
+        self.assertEqual(self.slicer.result(self.key)[1], 'my part plate 2.gcode.3mf')
         self.run_slice()
         with self.assertRaises(ValueError): self.slicer.result(self.key)
 

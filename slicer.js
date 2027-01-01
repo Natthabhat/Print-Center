@@ -1,7 +1,7 @@
 /* Slice page, laid out like OrcaSlicer: arrange models on the plate, map their colours to the printer's spools,
    change any print setting, slice with OrcaSlicer on the server, then preview and print. */
 (()=>{
-const LIMIT=200*1024*1024,MAX_ITEMS=100,ACCEPT='.stl,.obj,.step,.stp,.3mf';
+const LIMIT=200*1024*1024,MAX_ITEMS=100,MAX_SHEETS=36,ACCEPT='.stl,.obj,.step,.stp,.3mf';
 const FEATURE_COLORS=['#ff7a33','#ffe14d','#1f3bff','#b03029','#9654cc','#f04040','#665cc7','#4d80ba','#ffffff','#00876e','#0a6b52','#00ff00','#008000','#b3e3ab','#ff8c69','#9aa0a6'];
 const NEUTRAL='#9aa4b2',DRAFT='slicerDraft',TOWER='tower';
 const SOLID=new Set(['rectilinear','alignedrectilinear','concentric','hilbertcurve','archimedeanchords','octagramspiral']);
@@ -10,7 +10,7 @@ let built=false,active=false,view=null,epoch=0,project=null,model=null,options=n
 let tool='',selected=new Set(),scope='global',processForm=null,filamentForm=null,editingSlot=null,menuItem=null;
 let past=[],future=[],lastSnapshot='';
 
-const ICONS={add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6'};
+const ICONS={plus:'M12 5v14M5 12h14',add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6'};
 const icon=name=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.setAttribute('class','slicon');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',ICONS[name]);s.append(p);return s};
 
 const css=`
@@ -42,6 +42,7 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slgizmo{top:62px;left:10px;padding:10px 12px;display:grid;gap:7px;max-width:calc(100% - 20px);box-sizing:border-box}.slgizmo .line{display:flex;gap:6px;align-items:center}.slgizmo .line b{width:14px;text-align:center}.slgizmo input:not([type=checkbox]){width:78px}.slgizmo em{font-style:normal;color:var(--muted);width:20px;font-size:12px}.slgizmo p{margin:0;color:var(--muted);max-width:270px;line-height:1.4}
 .slaxisX{color:#e5484d}.slaxisY{color:#30a46c}.slaxisZ{color:#3e8bff}
 .slviews{left:10px;bottom:10px;display:flex;padding:3px;gap:2px}#slicerView .slviews button{padding:5px 9px;background:none;border-color:transparent;font-size:12px}
+.slsheets{right:10px;bottom:10px;display:flex;align-items:center;gap:3px;padding:3px 4px 3px 11px;max-width:calc(100% - 250px);box-sizing:border-box}.slsheets[hidden]{display:none}.slsheets>span{color:var(--muted);font-size:12px;margin-right:4px;flex:none}.slsheets .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0}#slicerView .slsheets .tabs button{padding:5px 0;min-width:30px;flex:none;background:none;border-color:transparent;font-size:12px;font-weight:600}#slicerView .slsheets .tabs button:hover{background:var(--c2f2f2f)}#slicerView .slsheets .tabs button.empty{color:var(--muted);font-weight:400}#slicerView .slsheets .tabs button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}.slstage.sheets .slinfo{bottom:58px;left:12px}.slstage.sheets :is(#slProgress,#slError){bottom:100px}.previewing .slsheets{right:52px}.previewing .sheets .slresult{max-height:calc(100% - 66px)}
 .slinfo{position:absolute;right:12px;bottom:12px;left:230px;text-align:right;margin:0;color:var(--muted);font-size:12px;pointer-events:none;line-height:1.5}.slalerts{position:absolute;right:10px;top:62px;display:grid;gap:6px;justify-items:end;max-width:min(300px,calc(100% - 20px));z-index:1;pointer-events:none}.slalerts p{margin:0;padding:7px 10px;border-radius:8px;background:var(--yellow-tint);color:var(--yellow);border:1px solid var(--yellow-edge);font-size:12px;line-height:1.4}.slalerts p.bad{background:var(--bad-tint);color:var(--bad);border-color:var(--bad-edge)}
 .sldrop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;pointer-events:none}.sldrop>*{pointer-events:auto}.sldrop p{margin:0;color:var(--muted);max-width:360px;line-height:1.5}
 .slprogress{left:50%;bottom:52px;transform:translateX(-50%);padding:12px 14px;width:min(380px,calc(100% - 24px));box-sizing:border-box}.slprogress progress{width:100%;height:8px;accent-color:var(--accent);display:block;margin-bottom:8px}.slprogress div{display:flex;align-items:center;gap:10px}.slprogress span{flex:1;color:var(--muted)}
@@ -50,13 +51,13 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slstat{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.slstat span:first-child{color:var(--muted)}.slused{display:flex;justify-content:space-between;gap:8px;padding:4px 0}.slused span:first-child{display:flex;gap:7px;align-items:center;min-width:0}.slused span:last-child{white-space:nowrap;color:var(--muted)}
 .slactions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}#slicerView .slactions button{padding:7px 6px}.slactions .wide{grid-column:1/-1}
 .sllayers{right:8px;top:10px;bottom:10px;width:36px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;box-sizing:border-box}.sllayers input[type=range]{writing-mode:vertical-lr;direction:rtl;flex:1;min-height:0;width:20px;accent-color:var(--accent);padding:0;margin:0}.sllayers output{font-size:10.5px;text-align:center;line-height:1.25;font-weight:600}#slicerView .sllayers button{padding:3px 5px;font-size:11px}
-.slmenu{position:fixed;z-index:30;padding:4px;display:grid;min-width:170px}#slicerView .slmenu button{background:none;border-color:transparent;text-align:left;padding:7px 10px}#slicerView .slmenu button:hover{background:var(--c2f2f2f)}
+.slmenu{position:fixed;z-index:30;padding:4px;display:grid;min-width:170px;max-height:70vh;overflow-y:auto}.slmenu[hidden]{display:none}#slicerView .slmenu button{background:none;border-color:transparent;text-align:left;padding:7px 10px}#slicerView .slmenu button:hover{background:var(--c2f2f2f)}
 .slstart{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 #slOpenDialog{width:min(560px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:18px;font-size:13px}#slOpenDialog h2{margin:0;font-size:16px}#slOpenDialog h3{margin:18px 0 8px;font-size:13px}#slOpenDialog .notice{margin:6px 0 12px}#slOpenUpload{width:100%}.slfind{display:flex;gap:8px}.slfind input{flex:1}.slfind select{flex:0 1 170px}
 #slOpenList{height:min(42vh,340px);overflow-y:auto;margin:10px -6px 0;padding:0 6px;scrollbar-width:thin}#slOpenList>p{color:var(--muted);line-height:1.5;margin:12px 2px}#slicerView .slfile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px;background:none;border-color:transparent}#slicerView .slfile:hover:not(:disabled),#slicerView .slfile:focus-visible{background:var(--c2f2f2f)}.slfile .thumb{width:44px;height:44px;border-radius:7px;background:var(--c141414);display:grid;place-items:center;flex:none;overflow:hidden;color:var(--muted)}.slfile img{width:100%;height:100%;object-fit:contain}.slfile .who{display:grid;gap:2px;min-width:0;flex:1}.slfile .who>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slfile small{color:var(--muted);font-weight:400}#slOpenMore{width:100%;margin-top:6px}
 #slicerPrint{width:min(440px,calc(100vw - 32px))}#slicerPrint .slused{border-top:1px solid var(--edge);padding:8px 0}.slcheck{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
 .slfilament{width:min(520px,calc(100vw - 24px));max-width:none;padding:18px;box-sizing:border-box;font-size:13px}.slfilament h2{margin:0;font-size:16px;display:flex;gap:9px;align-items:center}.slfilament .formbody{height:min(58vh,520px);overflow-y:auto;padding:0 12px;margin:0 -12px}.slfilament input:not([type=checkbox]),.slfilament select{padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box}
-@media(max-width:980px){.slwork{display:flex;flex-direction:column;height:auto;min-height:0}.slstage{height:58vh;min-height:380px;order:0;overflow:visible;border-radius:12px}.slstage canvas{border-radius:12px}.slside{order:1;overflow:visible}.sltop{flex-wrap:wrap}.sltop #slName{order:-1;width:100%;flex:1 1 100%}.sltop .slgo{flex:1 1 40%}.slinfo{left:12px;bottom:52px}.slalerts{top:auto;bottom:84px}.slresult{position:static;width:auto;max-height:none;margin-top:calc(58vh + 10px)}.slwork.previewing .slstage{height:auto;min-height:0;background:none;border:0}.slwork.previewing .slstage canvas{height:58vh;background:var(--c151515)}.slwork.previewing .sllayers{bottom:auto;height:calc(58vh - 20px)}.slwork.previewing .slviews{bottom:auto;top:calc(58vh - 48px)}.slwork.previewing .slinfo{display:none}.slwork.previewing .slside{display:none}.slformtabs{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.slformtabs button{flex:none}.slstage{margin-bottom:var(--gizmo,0px)}.slgizmo{top:calc(100% + 8px);left:0;right:0;max-width:none;padding:8px 10px}}
+@media(max-width:980px){.slwork{display:flex;flex-direction:column;height:auto;min-height:0}.slstage{height:58vh;min-height:380px;order:0;overflow:visible;border-radius:12px}.slstage canvas{border-radius:12px}.slside{order:1;overflow:visible}.sltop{flex-wrap:wrap}.sltop #slName{order:-1;width:100%;flex:1 1 100%}.sltop .slgo{flex:1 1 40%}.slinfo{left:12px;bottom:52px}.slalerts{top:auto;bottom:84px}.slresult{position:static;width:auto;max-height:none;margin-top:calc(58vh + 10px)}.slwork.previewing .slstage{height:auto;min-height:0;background:none;border:0}.slwork.previewing .slstage canvas{height:58vh;background:var(--c151515)}.slwork.previewing .sllayers{bottom:auto;height:calc(58vh - 20px)}.slwork.previewing .slviews{bottom:auto;top:calc(58vh - 48px)}.slwork.previewing .slinfo{display:none}.slstage .slsheets{right:auto;left:10px;bottom:56px;max-width:calc(100% - 20px)}.slstage.sheets .slinfo{bottom:102px}.slstage.sheets .slalerts{bottom:134px}.slwork.previewing .slsheets{bottom:auto;top:calc(58vh - 92px);max-width:calc(100% - 70px)}.previewing .sheets .slresult{max-height:none}.slwork.previewing .slside{display:none}.slformtabs{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.slformtabs button{flex:none}.slstage{margin-bottom:var(--gizmo,0px)}.slgizmo{top:calc(100% + 8px);left:0;right:0;max-width:none;padding:8px 10px}}
 `;
 const toolButton=(id,name,label)=>`<button type="button" id="${id}" title="${label}" aria-label="${label}" data-icon-name="${name}"></button>`;
 const markup=`
@@ -78,6 +79,7 @@ const markup=`
   <div class="slalerts" id="slAlerts" role="status"></div>
   <div class="sldrop" id="slDrop"><div class="slstart"><button type="button" class="primary" id="slChoose">Upload from this device</button><button type="button" id="slBrowse">Open from Model library</button></div><p>You can also drop files here. 3MF, STL, OBJ and STEP, up to 200 MB. Colours painted in OrcaSlicer, Bambu Studio or PrusaSlicer are kept.</p></div>
   <div class="slfloat slviews" role="group" aria-label="View"><button type="button" data-view="fit">Fit</button><button type="button" data-view="top">Top</button><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button></div>
+  <div class="slfloat slsheets" id="slSheets" role="group" aria-label="Plates" hidden></div>
   <p class="slinfo" id="slHint"></p>
   <div class="slfloat slprogress" id="slProgress" hidden role="status"><progress id="slBarValue" max="100" value="0"></progress><div><span id="slMessage"></span><button type="button" id="slCancel">Cancel</button></div></div>
   <p class="slfloat slerror" id="slError" role="alert" hidden></p>
@@ -116,12 +118,20 @@ const printer=()=>printerList.find(p=>p.id===ui.printer);
 const slicable=()=>printerList.filter(p=>['qidi-q2','snapmaker-u1','bambu-x2d'].includes(p.profile));
 
 // ---- state ----
-function freshUi(){return{v:2,project:null,printer:'',profile:'',items:[],next:1,known:[],colors:{},filaments:{},filamentSettings:{},process:'',preset:'',settings:{},plate:'',tower:null,towerSize:null,sliced:''}}
+function freshUi(){return{v:2,project:null,printer:'',profile:'',items:[],next:1,known:[],at:1,sheets:1,towers:{},colors:{},filaments:{},filamentSettings:{},process:'',preset:'',settings:{},plate:'',tower:null,towerSize:null,sliced:''}}
 function save(){try{localStorage.setItem(DRAFT,JSON.stringify({...ui,sliced}))}catch{}}
 const keyOf=o=>(projectState?.sources[o.source]?.file||o.source)+':'+model.objects.filter(x=>x.source===o.source).indexOf(o);
 let objectsByKey=new Map();
 const objectOf=item=>objectsByKey.get(item.key);
-const itemsOn=()=>ui.items.filter(i=>objectOf(i));
+// A project can have several plates (“sheets” here, as “plate” is the plate type). Everything works on the one being shown.
+const itemsOn=(sheet=ui.at)=>ui.items.filter(i=>i.p===sheet&&objectOf(i));
+/** Work on another plate. Each plate keeps its own prime tower. */
+function goSheet(p){if(p===ui.at)return;ui.towers[ui.at]=[ui.tower,ui.towerSize];[ui.tower,ui.towerSize]=ui.towers[p]||[null,null];delete ui.towers[p];ui.at=p}
+function showSheet(p){goSheet(p);selected=new Set();lastSnapshot=lastSnapshot&&snapshot();save();render();if(mode==='layers')setMode('layers')}
+function addSheet(){if(ui.sheets>=MAX_SHEETS)return toast('Up to '+MAX_SHEETS+' plates fit in one project.');goSheet(++ui.sheets);selected=new Set();commit()}
+function removeSheet(){const gone=ui.at;if(ui.sheets<2)return;ui.items=ui.items.filter(i=>i.p!==gone);goSheet(gone<ui.sheets?gone+1:gone-1);delete ui.towers[gone];
+ for(const i of ui.items)if(i.p>gone)i.p--;ui.towers=Object.fromEntries(Object.entries(ui.towers).map(([p,t])=>[+p>gone?p-1:p,t]));if(ui.at>gone)ui.at--;ui.sheets--;selected=new Set();commit();toast('Plate '+gone+' removed. Undo brings it back.')}
+function moveToSheet(p){const moving=chosen();if(!moving.length)return;if(p>ui.sheets){if(ui.sheets>=MAX_SHEETS)return toast('Up to '+MAX_SHEETS+' plates fit in one project.');ui.sheets=p}goSheet(p);const there=itemsOn();for(const i of moving)i.p=p;if(placeItems(moving,there,false))toast('Not everything fits on plate '+p+'. What is left over waits beside it.');commit()}
 const matrixOf=item=>item.turn.map((_,r)=>item.turn[r].map(v=>+(v*item.scale[r]).toFixed(9)));
 const chosen=()=>itemsOn().filter(i=>selected.has(i.n));
 const slotOf=id=>options?.slots.find(s=>s.id===id);
@@ -131,7 +141,7 @@ function colorOf(id){const slot=slotOf(ui.colors[id]);return slot?.color||model.
 function request_(){
  const colors={},filaments={},tuned={};for(const c of usedColors())colors[c.id]=ui.colors[c.id];
  for(const id of usedSlots()){filaments[id]=ui.filaments[id];if(Object.keys(ui.filamentSettings[id]||{}).length)tuned[id]=ui.filamentSettings[id]}
- return{project,printer:ui.printer,process:ui.process,plate:ui.plate,settings:{...savedPreset()?.settings,...ui.settings},colors,filaments,filament_settings:tuned,tower:ui.tower&&{x:+ui.tower.x.toFixed(3),y:+ui.tower.y.toFixed(3)},
+ return{project,...ui.sheets>1?{sheet:ui.at}:{},printer:ui.printer,process:ui.process,plate:ui.plate,settings:{...savedPreset()?.settings,...ui.settings},colors,filaments,filament_settings:tuned,tower:ui.tower&&{x:+ui.tower.x.toFixed(3),y:+ui.tower.y.toFixed(3)},
   objects:itemsOn().map(i=>({id:objectOf(i).id,matrix:matrixOf(i),x:+i.x.toFixed(3),y:+i.y.toFixed(3),settings:i.settings||{}}))};
 }
 const signature=()=>model&&options&&page?JSON.stringify([request_(),model.seq]):'';
@@ -139,10 +149,10 @@ const done=()=>projectState?.job.kind==='slice'&&projectState.job.state==='done'
 const fresh=()=>done()&&!!model&&!!options&&!!page&&sliced===signature();
 
 // ---- undo ----
-const snapshot=()=>JSON.stringify([ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate]);
+const snapshot=()=>JSON.stringify([ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers]);
 function commit(){const now=snapshot();if(now!==lastSnapshot){if(lastSnapshot){past.push(lastSnapshot);if(past.length>80)past.shift()}future=[];lastSnapshot=now}save();render();if(mode==='layers'&&!fresh())setMode('model')}
 function forget(){past=[];future=[];lastSnapshot=model&&options&&page?snapshot():''}
-function travel(from,to){const next=from.pop();if(!next)return;to.push(lastSnapshot);lastSnapshot=next;[ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate]=JSON.parse(next);selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));save();render();if(mode==='layers'&&!fresh())setMode('model')}
+function travel(from,to){const next=from.pop();if(!next)return;to.push(lastSnapshot);lastSnapshot=next;[ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers]=JSON.parse(next);selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));save();render();if(mode==='layers'&&!fresh())setMode('model')}
 
 // ---- print settings ----
 const savedPreset=()=>options?.saved.find(p=>p.id===ui.preset)||null;
@@ -288,7 +298,7 @@ function centreGroup(items){ // a freshly arranged group sits in the middle rath
 function arrange(){if(!ready())return;const items=itemsOn(),failed=placeItems(items,[],towerNeeded()),near=oneByOne(items.length);if(!failed){centreGroup(items);if(near&&crowded(items,near))toast('There is not enough room to print these one by one. Remove some, or print by layer.')}else toast('Not everything fits on one plate. What is left over waits beside it.');commit()}
 const crowded=(items,room)=>items.some((a,n)=>items.slice(n+1).some(b=>crosses(boxOf(a,room/2),boxOf(b,room/2))));
 const ready=()=>!!(model&&options&&page);
-const newItem=(key,at={})=>({n:ui.next++,key,turn:identity(),scale:[1,1,1],x:0,y:0,settings:{},...at});
+const newItem=(key,at={})=>({n:ui.next++,key,p:ui.at,turn:identity(),scale:[1,1,1],x:0,y:0,settings:{},...at});
 function overlap(a,b){ // separating axis test on the outlines
  for(const [p,q] of [[a,b],[b,a]])for(let i=0;i<p.length;i++){const s=p[i],e=p[(i+1)%p.length],nx=e[1]-s[1],ny=s[0]-e[0],high=Math.max(...p.map(v=>v[0]*nx+v[1]*ny)),low=Math.min(...q.map(v=>v[0]*nx+v[1]*ny));if(low>=high-1e-6*Math.hypot(nx,ny))return false}return true}
 const outline=item=>{const f=footprint(item);return f.hull.map(p=>[p[0]+item.x,p[1]+item.y])};
@@ -316,12 +326,21 @@ function settle(){
  if(ui.old){ // drafts saved before models could be placed by hand
   const o=ui.old;delete ui.old;const s=o.settings||{},set=(k,v)=>put(ui.settings,k,v,processBase(k));if(s.infill!=null){set('sparse_infill_density',s.infill+'%');if(s.pattern)set('sparse_infill_pattern',s.infill>=100?'rectilinear':s.pattern);set('wall_loops',String(s.walls));set('brim_type',{auto:'auto_brim',outer:'outer_only',off:'no_brim'}[s.brim]||'auto_brim');set('enable_support',s.support==='off'?'0':'1');if(s.support!=='off'){set('support_type',s.support==='tree'?'tree(auto)':'normal(auto)');set('support_on_build_plate_only',s.plate_only?'1':'0')}}
   for(const [key,v] of Object.entries(o.objects||{})){ui.known.push(key);if(v.on&&objectsByKey.has(key))for(let i=0;i<Math.min(50,v.copies||1);i++)ui.items.push(newItem(key,{turn:v.turn||identity(),scale:Array(3).fill((v.scale||100)/100),fresh:true}))}}
- const live=new Set(objectsByKey.keys());ui.items=ui.items.filter(i=>live.has(i.key));
- for(const o of model.objects){const key=keyOf(o);if(ui.known.includes(key))continue;ui.known.push(key);if(o.printable&&o.plate===model.objects.find(x=>x.source===o.source).plate&&ui.items.length<MAX_ITEMS)ui.items.push(newItem(key,{fresh:true}))}
- const items=itemsOn(),added=items.filter(i=>i.fresh);for(const i of added)delete i.fresh;
- if(added.length){const all=added.length===items.length,failed=placeItems(added,items.filter(i=>!added.includes(i)),towerNeeded()&&(all||!ui.tower));if(all&&!failed)centreGroup(items);if(failed)toast('Not everything fits on one plate. What is left over waits beside it.')}
- else if(items.length&&items.every(i=>!inside(boxOf(i))))placeItems(items,[],towerNeeded());
- if(towerNeeded()&&!ui.tower)placeTower();
+ const live=new Set(objectsByKey.keys());ui.items=ui.items.filter(i=>live.has(i.key));for(const i of ui.items)i.p??=1;
+ // The first plate of a file joins the plate being shown; its other plates are added after the existing ones.
+ const split=ui.split,extra=new Map();delete ui.split;let missed=0; // split: drafts from before plates, which only had each file's first one
+ for(const o of [...model.objects].sort((a,b)=>a.source-b.source||a.plate-b.plate)){
+  const key=keyOf(o),mine=model.objects.filter(x=>x.source===o.source),first=split?mine[0].plate:Math.min(...mine.filter(x=>x.printable).map(x=>x.plate));
+  if(ui.known.includes(key)&&!(split&&o.plate!==first&&!ui.items.some(i=>i.key===key)))continue;if(!ui.known.includes(key))ui.known.push(key);if(!o.printable)continue;
+  let p=ui.at;if(o.plate!==first){const id=o.source+':'+o.plate;if(!extra.has(id)&&ui.sheets<MAX_SHEETS)extra.set(id,++ui.sheets);p=extra.get(id)}
+  if(p&&ui.items.length<MAX_ITEMS)ui.items.push(newItem(key,{p,fresh:true}));else missed++}
+ if(missed)toast(missed+(missed===1?' model was':' models were')+' left out. Find '+(missed===1?'it':'them')+' under Objects → Not on a plate.');
+ const shown=ui.at;let over=false;
+ for(let p=1;p<=ui.sheets;p++){goSheet(p);const items=itemsOn(),added=items.filter(i=>i.fresh);for(const i of added)delete i.fresh;
+  if(added.length){const all=added.length===items.length,failed=placeItems(added,items.filter(i=>!added.includes(i)),towerNeeded()&&(all||!ui.tower));if(all&&!failed)centreGroup(items);if(failed)over=true}
+  else if(items.length&&items.every(i=>!inside(boxOf(i))))placeItems(items,[],towerNeeded());
+  if(towerNeeded()&&!ui.tower)placeTower()}
+ goSheet(shown);if(over)toast('Not everything fits on its plate. What is left over waits beside it.');
  selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));
 }
 function placeTower(){const s=towerShape(),spot=freeSpot(s.w,s.d,[...blockedBox(),...itemsOn().map(i=>boxOf(i,6))],3);const c=spot||[options.bed.x+options.bed.width-s.w/2-3,options.bed.y+options.bed.depth-s.d/2-3];ui.tower={x:c[0]-s.w/2-s.dx,y:c[1]-s.d/2-s.dy}}
@@ -378,7 +397,7 @@ function keys(e){
  if(!active||!ready()||e.target.closest?.('input,select,textarea,dialog')||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(mode==='layers'){if(k==='arrowup'||k==='arrowdown'){e.preventDefault();const s=$id('slLayer');s.value=+s.value+(k==='arrowup'?1:-1)*(e.shiftKey?10:1);showLayer(+s.value)}return}
  const nudge=(dx,dy)=>{for(const i of chosen()){i.x+=dx;i.y+=dy}if(selected.has(TOWER)&&ui.tower){ui.tower.x+=dx;ui.tower.y+=dy}commit()},step=e.shiftKey?1:10;
- const act=mod?{z:()=>e.shiftKey?travel(future,past):travel(past,future),y:()=>travel(future,past),a:()=>{selected=new Set(itemsOn().map(i=>i.n));render()},d:()=>cloneItems(1),k:()=>cloneItems(1),c:()=>{copied=chosen().map(i=>i.n)},v:()=>{if(copied.length)cloneItems(1,itemsOn().filter(i=>copied.includes(i.n)))}}[k]
+ const act=mod?{z:()=>e.shiftKey?travel(future,past):travel(past,future),y:()=>travel(future,past),a:()=>{selected=new Set(itemsOn().map(i=>i.n));render()},d:()=>cloneItems(1),k:()=>cloneItems(1),c:()=>{copied=chosen().map(i=>i.n)},v:()=>{const from=ui.items.filter(i=>copied.includes(i.n)&&objectOf(i));if(from.length)cloneItems(1,from)}}[k]
   :{delete:removeSelected,backspace:removeSelected,escape:()=>{closeMenu();if(tool)setTool('');else{selected.clear();render()}},a:arrange,m:()=>setTool(tool==='move'?'':'move'),r:()=>setTool(tool==='rotate'?'':'rotate'),s:()=>setTool(tool==='scale'?'':'scale'),f:()=>setTool(tool==='lay'?'':'lay'),arrowleft:()=>nudge(-step,0),arrowright:()=>nudge(step,0),arrowup:()=>nudge(0,step),arrowdown:()=>nudge(0,-step),pageup:()=>spinBy([0,0,1],45),pagedown:()=>spinBy([0,0,1],-45)}[k];
  if(!act||mod&&['c'].includes(k)&&String(getSelection()))return;if(k.startsWith('arrow')&&!selected.size)return;e.preventDefault();act();
 }
@@ -422,7 +441,7 @@ function gizmoValues(force){const first=chosen()[0],at=first||ui.tower;for(const
 function openMenu(n,x,y){
  if(mode==='layers'||!ready()||n===TOWER)return;const menu=$id('slMenu'),row=(t,f)=>{const b=el('button',{type:'button',textContent:t});b.setAttribute('role','menuitem');b.onclick=()=>{closeMenu();f()};return b};
  if(n==null)menu.replaceChildren(row('Add model…',()=>$id('slAdd').click()),row('Arrange all',arrange),row('Select all',()=>{selected=new Set(itemsOn().map(i=>i.n));render()}));
- else{if(!selected.has(n)){selected=new Set([n]);render()}menu.replaceChildren(row('Clone',()=>cloneItems(1)),row('Centre on plate',()=>{const c=bedCentre();for(const i of chosen())[i.x,i.y]=c;commit()}),row('Lay on face…',()=>setTool('lay')),row('Settings for this object',()=>setScope('objects')),row('Reset rotation and scale',()=>{for(const i of chosen()){i.turn=identity();i.scale=[1,1,1]}commit()}),row('Delete',removeSelected))}
+ else{if(!selected.has(n)){selected=new Set([n]);render()}menu.replaceChildren(row('Clone',()=>cloneItems(1)),row('Centre on plate',()=>{const c=bedCentre();for(const i of chosen())[i.x,i.y]=c;commit()}),row('Lay on face…',()=>setTool('lay')),row('Settings for this object',()=>setScope('objects')),...Array.from({length:ui.sheets},(_,i)=>i+1).filter(p=>p!==ui.at).map(p=>row('Move to plate '+p,()=>moveToSheet(p))),row('Move to a new plate',()=>moveToSheet(ui.sheets+1)),row('Reset rotation and scale',()=>{for(const i of chosen()){i.turn=identity();i.scale=[1,1,1]}commit()}),row('Delete',removeSelected))}
  menu.hidden=false;menu.style.left=Math.min(x,innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(y,innerHeight-menu.offsetHeight-8)+'px';
 }
 // ---- printer picker ----
@@ -444,7 +463,7 @@ window.showSlicer=async()=>{
  for(const id of ['homeView','detailView','settingsView','libraryView','error'])$id(id).hidden=true;$id('slicerView').hidden=false;document.body.classList.add('slicing');text('connection','Slicer');
  for(const link of document.querySelectorAll('#sidebarNav a')){if(link.id==='sidebarSlicer')link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
  const first=!active;active=true;build();if(first)window.scrollTo({top:0});
- if(!ui){ui=freshUi();try{const draft=JSON.parse(localStorage.getItem(DRAFT));if(draft?.v===2){ui={...ui,...draft};sliced=draft.sliced||''}else if(draft?.objects)Object.assign(ui,{project:draft.project,printer:draft.printer||'',colors:draft.colors||{},filaments:draft.filaments||{},process:draft.process||'',plate:draft.plate||'',old:{objects:draft.objects,settings:draft.settings}})}catch{}}
+ if(!ui){ui=freshUi();try{const draft=JSON.parse(localStorage.getItem(DRAFT));if(draft?.v===2){ui={...ui,...draft,split:!draft.sheets};sliced=draft.sliced||''}else if(draft?.objects)Object.assign(ui,{project:draft.project,printer:draft.printer||'',colors:draft.colors||{},filaments:draft.filaments||{},process:draft.process||'',plate:draft.plate||'',old:{objects:draft.objects,settings:draft.settings}})}catch{}}
  const id=/^#slice=([0-9a-f]{32})$/.exec(location.hash)?.[1]||null;
  if(id&&id!==ui.project){ui={...freshUi(),printer:ui.printer,project:id};sliced='';selected=new Set()}
  if(!id&&ui.project)window.history.replaceState(null,'','#slice='+ui.project);
@@ -510,7 +529,7 @@ function showLayer(n){const row=preview.layers[n-1],single=$id('slSingle').getAt
 function hint(){
  const canvas=$id('slCanvas'),box=$id('slHint');canvas.classList.toggle('laying',tool==='lay');if(!ready()){box.textContent='';return}
  if(mode==='layers'){box.textContent=preview?.reduced?'Large print: inner lines are hidden in this preview.':'';return}
- const items=chosen();if(items.length===1){const o=objectOf(items[0]);box.textContent=o.name+' · '+sizeOf(items[0]).map(v=>v.toFixed(1)).join(' × ')+' mm · '+o.triangles.toLocaleString()+' triangles'}else box.textContent=items.length?items.length+' models selected':itemsOn().length?matchMedia('(pointer:coarse)').matches?'Tap a model, then drag it. Use two fingers to pan and zoom.':'Drag a model to move it. Drag the background to turn the view, right-drag to pan.':'';
+ const items=chosen();if(items.length===1){const o=objectOf(items[0]);box.textContent=o.name+' · '+sizeOf(items[0]).map(v=>v.toFixed(1)).join(' × ')+' mm · '+o.triangles.toLocaleString()+' triangles'}else box.textContent=items.length?items.length+' models selected':itemsOn().length?matchMedia('(pointer:coarse)').matches?'Tap a model, then drag it. Use two fingers to pan and zoom.':'Drag a model to move it. Drag the background to turn the view, right-drag to pan.':ui.sheets>1?'This plate is empty. Add a model, or right-click one on another plate to move it here.':'';
 }
 let trouble=new Map();
 function alerts(){
@@ -525,7 +544,7 @@ function scene(){
 }
 function render(){
  if(!active)return;const has=!!model,ok=ready();
- renderPrinters();
+ renderPrinters();renderSheets();
  $id('slDrop').hidden=has||!!project||uploading;$id('slNew').hidden=!project;$id('slOpen').disabled=uploading||busyJob;const name=$id('slName');name.hidden=!project||!projectState;if(document.activeElement!==name&&projectState)name.value=projectState.name;
  $id('slFilamentPanel').hidden=!options;$id('slProcessPanel').hidden=!options||!page;
  const note=$id('slPrinterNote');note.hidden=!!options&&!options.offline&&options.ready;note.textContent=!options?'Reading the printer’s filaments…':!options.ready?'The slicing service is not running on the server.':'This printer is offline, so its spools are unknown. You can still slice and download; pick each material below.';
@@ -534,9 +553,18 @@ function render(){
  const some=chosen().length>0;for(const id of ['slDelete','slClone'])$id(id).disabled=!some;for(const id of ['slArrange','slMove','slRotate','slScale','slLay'])$id(id).disabled=!ok||!itemsOn().length;$id('slUndo').disabled=!past.length;$id('slRedo').disabled=!future.length;$id('slAdd').disabled=uploading||busyJob;
  for(const [id,n] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slClone','clone']])$id(id).setAttribute('aria-pressed',String(tool===n));
  const isFresh=fresh(),missing=!ok||!usedColors().length||usedColors().some(c=>!slotOf(ui.colors[c.id])?.loaded),blocked=[...trouble.values()].includes('out');
- const go=$id('slGo');go.disabled=busyJob||missing||blocked||!options.ready||uploading||isFresh;go.textContent=busyJob&&projectState?.job.kind==='slice'?'Slicing…':'Slice plate';go.classList.toggle('primary',!isFresh);
- const print=$id('slPrint');print.disabled=!isFresh||!!options.offline;print.classList.toggle('primary',isFresh);$id('slSend').disabled=!isFresh||!!options.offline;
+ const go=$id('slGo');go.disabled=busyJob||missing||blocked||!options.ready||uploading||isFresh;go.textContent=busyJob&&projectState?.job.kind==='slice'?'Slicing…':'Slice plate'+(ui.sheets>1?' '+ui.at:'');go.classList.toggle('primary',!isFresh);
+ const print=$id('slPrint');print.textContent='Print plate'+(ui.sheets>1?' '+ui.at:'');print.disabled=!isFresh||!!options.offline;print.classList.toggle('primary',isFresh);$id('slSend').disabled=!isFresh||!!options.offline;
  renderResult();hint();view.selected=selected;view.draw();
+}
+function renderSheets(){
+ const box=$id('slSheets'),many=ui.sheets>1;box.hidden=!ready()||!ui.items.length&&!many;$id('slStage').classList.toggle('sheets',!box.hidden);if(box.hidden)return;
+ const count=new Map();for(const i of ui.items)if(objectOf(i))count.set(i.p,(count.get(i.p)||0)+1);const key=JSON.stringify([ui.at,ui.sheets,[...count],busyJob]);if(box.dataset.key===key)return;box.dataset.key=key;
+ const tabs=el('div',{className:'tabs'});for(let p=1;p<=ui.sheets;p++){const n=count.get(p)||0,b=el('button',{type:'button',textContent:String(p),title:'Plate '+p+(n?' · '+n+(n===1?' model':' models'):' · empty')});b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(p===ui.at));if(!n)b.classList.add('empty');b.onclick=()=>showSheet(p);tabs.append(b)}
+ const add=el('button',{type:'button',className:'slib',title:'Add a plate',disabled:busyJob},icon('plus'));add.setAttribute('aria-label',add.title);add.onclick=addSheet;
+ const drop=el('button',{type:'button',className:'slib',title:'Remove plate '+ui.at,disabled:busyJob},icon('trash'));drop.setAttribute('aria-label',drop.title);drop.onclick=removeSheet;
+ box.replaceChildren(el('span',{textContent:many?'Plate':'Plate 1'}),...many?[tabs]:[],add,...many?[drop]:[]);
+ const now=tabs.children[ui.at-1];if(many&&now)tabs.scrollLeft=now.offsetLeft-tabs.clientWidth/2+now.offsetWidth/2;
 }
 function renderFilaments(){
  const used=ok_()?usedSlots():[];
@@ -562,8 +590,8 @@ function renderProcess(){
   const totals=new Map(),seen=new Map();for(const i of itemsOn())totals.set(i.key,(totals.get(i.key)||0)+1);
   const rows=itemsOn().map(i=>{const o=objectOf(i),n=(seen.get(i.key)||0)+1;seen.set(i.key,n);const row=el('div',{className:'slitem'+(trouble.get(i.n)==='out'?' bad':'')},...[...new Set(o.parts.flatMap(p=>(p.groups||[]).map(g=>g[0])))].slice(0,4).map(c=>dot(colorOf(c))),el('span',{className:'name',textContent:o.name+(totals.get(i.key)>1?' ('+n+')':''),title:o.name}));if(Object.keys(i.settings||{}).length)row.append(el('small',{textContent:Object.keys(i.settings).length+' changed'}));row.setAttribute('aria-selected',String(selected.has(i.n)));row.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)selected.has(i.n)?selected.delete(i.n):selected.add(i.n);else selected=new Set([i.n]);render()};
    const x=el('button',{type:'button',className:'slib',title:'Delete from the plate'},icon('trash'));x.setAttribute('aria-label',x.title);x.onclick=e=>{e.stopPropagation();selected=new Set([i.n]);removeSelected()};row.append(x);return row});
-  const spare=model.objects.filter(o=>!totals.has(keyOf(o)));if(spare.length){rows.push(el('div',{className:'slrow'},el('span',{textContent:'Not on the plate',style:'flex:1'})));for(const o of spare){const add=el('button',{type:'button',className:'slib',title:'Put on the plate'},icon('add'));add.setAttribute('aria-label','Put '+o.name+' on the plate');add.onclick=()=>{const i=newItem(keyOf(o));placeItems([i],itemsOn(),false);ui.items.push(i);selected=new Set([i.n]);commit()};const row=el('div',{className:'slitem',style:'opacity:.75'},el('span',{className:'name',textContent:o.name}),el('small',{textContent:new Set(model.objects.map(x=>x.plate)).size>1?'plate '+o.plate:''}),add),source=projectState?.sources[o.source];
-   if(source&&!itemsOn().some(i=>objectOf(i).source===o.source)&&model.objects.find(x=>x.source===o.source)===o){const x=el('button',{type:'button',className:'slib',title:'Remove '+source.name+' from the project',disabled:busyJob},icon('trash'));x.setAttribute('aria-label',x.title);x.onclick=()=>removeSource(source);row.append(x)}rows.push(row)}}
+  const placed=new Set(ui.items.map(i=>i.key)),spare=model.objects.filter(o=>!placed.has(keyOf(o)));if(spare.length){rows.push(el('div',{className:'slrow'},el('span',{textContent:'Not on a plate',style:'flex:1'})));for(const o of spare){const add=el('button',{type:'button',className:'slib',title:'Put on the plate'},icon('add'));add.setAttribute('aria-label','Put '+o.name+' on the plate');add.onclick=()=>{const i=newItem(keyOf(o));placeItems([i],itemsOn(),false);ui.items.push(i);selected=new Set([i.n]);commit()};const row=el('div',{className:'slitem',style:'opacity:.75'},el('span',{className:'name',textContent:o.name}),add),source=projectState?.sources[o.source];
+   if(source&&!ui.items.some(i=>objectOf(i)?.source===o.source)&&model.objects.find(x=>x.source===o.source)===o){const x=el('button',{type:'button',className:'slib',title:'Remove '+source.name+' from the project',disabled:busyJob},icon('trash'));x.setAttribute('aria-label',x.title);x.onclick=()=>removeSource(source);row.append(x)}rows.push(row)}}
   rows.push(el('p',{className:'slwarn',style:'color:var(--muted)',textContent:chosen().length?'Changes below apply only to the selected '+(chosen().length>1?chosen().length+' models.':'model.'):'Select a model to give it its own settings.'}));list.replaceChildren(...rows)}
  processForm?.refresh();
 }
@@ -672,13 +700,13 @@ function createViewer(canvas){
  const beads=program('layout(location=0) in vec3 a;layout(location=1) in vec4 line;layout(location=2) in vec4 info;uniform mat4 mvp;uniform float shift;uniform vec3 table[32];uniform bool byFeature;uniform int hidden;flat out vec3 c;out vec3 n;out vec3 w;void main(){vec2 p=line.xy*.01-shift,q=line.zw*.01-shift,d=q-p;float len=length(d);d=len>1e-5?d/len:vec2(1,0);vec2 s=vec2(-d.y,d.x);float wide=info.y*.005,high=info.z*.01;vec2 at=mix(p,q,a.x)+d*(a.x*2.-1.)*wide*.5+s*a.y*wide;w=vec3(at,info.x*.01-high*(1.-a.z));int feature=int(info.w)&255,tool=int(info.w)>>8;c=table[byFeature?feature:tool];n=a.z>.5?vec3(s*a.y*.35,1.):vec3(s*a.y,.25);gl_Position=(hidden>>feature&1)==1?vec4(2.,2.,2.,1.):mvp*vec4(w,1.);}','flat in vec3 c;in vec3 n;in vec3 w;uniform vec3 eye;out vec4 o;'+shade+'void main(){o=vec4(light(c,normalize(n),normalize(eye-w)),1.);}');
  // One bead: a top strip and two sides. x = along the line, y = side, z = top or bottom.
  const bead=new Float32Array([[0,-1,1],[1,-1,1],[1,1,1],[0,-1,1],[1,1,1],[0,1,1],[0,-1,0],[1,-1,0],[1,-1,1],[0,-1,0],[1,-1,1],[0,-1,1],[1,1,0],[0,1,0],[0,1,1],[1,1,0],[0,1,1],[1,1,1]].flat());
- const beadBuffer=gl.createBuffer(),pathBuffer=gl.createBuffer(),pathArray=gl.createVertexArray(),bedArray=gl.createVertexArray(),bedBuffer=gl.createBuffer(),sketchArray=gl.createVertexArray(),sketchBuffer=gl.createBuffer();let bedCount=[0,0,0,0];
+ const beadBuffer=gl.createBuffer(),pathBuffer=gl.createBuffer(),pathArray=gl.createVertexArray(),sketchArray=gl.createVertexArray(),sketchBuffer=gl.createBuffer();let bedParts=[[],[],[],[]];
  gl.bindVertexArray(pathArray);gl.bindBuffer(gl.ARRAY_BUFFER,beadBuffer);gl.bufferData(gl.ARRAY_BUFFER,bead,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);for(const i of [1,2]){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1)}
- for(const [a,b] of [[bedArray,bedBuffer],[sketchArray,sketchBuffer]]){gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0)}gl.bindVertexArray(null);
+ gl.bindVertexArray(sketchArray);gl.bindBuffer(gl.ARRAY_BUFFER,sketchBuffer);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
  function makeBed(){const key=JSON.stringify(bed);if(key===bedKey)return false;bedKey=key;const {x,y,width:w,depth:d}=bed,thin=[],bold=[],no=[],face=[x,y,-.05,x+w,y,-.05,x+w,y+d,-.05,x,y,-.05,x+w,y+d,-.05,x,y+d,-.05];
   for(let i=0;i*10<=w+.01;i++)(i%5?thin:bold).push(x+i*10,y,0,x+i*10,y+d,0);for(let i=0;i*10<=d+.01;i++)(i%5?thin:bold).push(x,y+i*10,0,x+w,y+i*10,0);bold.push(x,y,0,x+w,y,0,x+w,y,0,x+w,y+d,0,x+w,y+d,0,x,y+d,0,x,y+d,0,x,y,0);
   bed.exclude.forEach((p,i,all)=>{const q=all[(i+1)%all.length];bold.push(...p,.1,...q,.1);if(i>0&&i<all.length-1)no.push(...all[0],.02,...p,.02,...q,.02)});
-  gl.bindBuffer(gl.ARRAY_BUFFER,bedBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([...face,...thin,...bold,...no]),gl.STATIC_DRAW);bedCount=[6,thin.length/3,bold.length/3,no.length/3];return true}
+  bedParts=[face,thin,bold,no];return true}
  const mat=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
  function lens(){const c=Math.cos(camera.pitch),eye=[camera.target[0]+camera.distance*c*Math.sin(camera.yaw),camera.target[1]-camera.distance*c*Math.cos(camera.yaw),camera.target[2]+camera.distance*Math.sin(camera.pitch)],back=unit(sub(eye,camera.target)),right=[Math.cos(camera.yaw),Math.sin(camera.yaw),0],up=cross(back,right);
   const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight),f=1/Math.tan(.35),near=Math.max(1,camera.distance/60),far=camera.distance*4+1500;
@@ -691,7 +719,7 @@ function createViewer(canvas){
  const circle=(g,a)=>Array.from({length:73},(_,i)=>{const t=i*Math.PI/36,u=AXES[(a+1)%3],v=AXES[(a+2)%3];return[0,1,2].map(k=>g.c[k]+g.r*(Math.cos(t)*u[k]+Math.sin(t)*v[k]))});
  function paint(){frame=0;const ratio=Math.min(2,window.devicePixelRatio||1),w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const dark=document.documentElement.dataset.theme==='dark',{eye,mvp}=lens();gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  gl.useProgram(lines.p);gl.uniformMatrix4fv(lines.u.mvp,false,mvp);gl.bindVertexArray(bedArray);const tone=dark?[1,1,1]:[.1,.13,.2];let at=0;const strip=(kind,count,color)=>{gl.uniform4f(lines.u.color,...color);gl.drawArrays(kind,at,count);at+=count};gl.depthMask(false);strip(gl.TRIANGLES,6,[...tone,dark?.07:.08]);strip(gl.LINES,bedCount[1],[...tone,.1]);strip(gl.LINES,bedCount[2],[...tone,.3]);strip(gl.TRIANGLES,bedCount[3],[.9,.25,.2,.18]);gl.depthMask(true);
+  gl.useProgram(lines.p);gl.uniformMatrix4fv(lines.u.mvp,false,mvp);const tone=dark?[1,1,1]:[.1,.13,.2];gl.depthMask(false);sketch(bedParts[0],[...tone,dark?.09:.08],gl.TRIANGLES);sketch(bedParts[1],[...tone,dark?.14:.1]);sketch(bedParts[2],[...tone,dark?.4:.3]);if(bedParts[3].length)sketch(bedParts[3],[.9,.25,.2,.18],gl.TRIANGLES);gl.depthMask(true);
   if(api.mode==='layers'&&paths){gl.useProgram(beads.p);gl.uniformMatrix4fv(beads.u.mvp,false,mvp);gl.uniform3f(beads.u.eye,...eye);gl.uniform1f(beads.u.shift,paths.offset);const feature=api.colorBy==='feature';gl.uniform1i(beads.u.byFeature,feature?1:0);gl.uniform1i(beads.u.hidden,feature?api.hidden:0);const table=(feature?[...FEATURE_COLORS,...Array(32).fill(NEUTRAL)].slice(0,32):paths.colors).flatMap(rgb);gl.uniform3fv(beads.u.table,table);
    const count=api.limit-api.first,step=moving?Math.max(1,Math.ceil(count/350000)):1,from=api.first*16;gl.bindVertexArray(pathArray);gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.vertexAttribPointer(1,4,gl.UNSIGNED_SHORT,false,16*step,from);gl.vertexAttribPointer(2,4,gl.UNSIGNED_SHORT,false,16*step,from+8);gl.drawArraysInstanced(gl.TRIANGLES,0,18,Math.floor(count/step));gl.bindVertexArray(null);return}
   gl.useProgram(solid.p);gl.uniformMatrix4fv(solid.u.mvp,false,mvp);gl.uniform3f(solid.u.eye,...eye);

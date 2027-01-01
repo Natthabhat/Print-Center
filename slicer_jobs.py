@@ -294,6 +294,8 @@ class Slicer:
             if not all(type(v) in (int, float) and math.isfinite(v) for v in (x, y)): raise ValueError('This page is out of date. Reload it and slice again.')
             if not (bed['x'] - 5 <= x <= bed['x'] + bed['width'] + 5 and bed['y'] - 5 <= y <= bed['y'] + bed['depth'] + 5): raise ValueError(what + ' is outside the plate')
             return round(x, 4), round(y, 4)
+        sheet = data.get('sheet')
+        if sheet is not None and not (type(sheet) is int and 1 <= sheet <= 99): raise ValueError('Invalid plate number')
         tower = data.get('tower')
         if tower is not None:
             if not isinstance(tower, dict): raise ValueError('Invalid prime tower position')
@@ -349,7 +351,7 @@ class Slicer:
             preset = picked.get(slot) or picked[used[0]]
             own = self.checked(profile, 'filament', tuned.get(str(slot)), raw['filament'][preset['id']]) if slot in picked else {}
             rows.append({'preset': preset['id'], 'color': (available.get(slot) or {}).get('color') or '#888888', 'settings': own})
-        plan = {'printer': printer['id'], 'printer_name': printer['name'], 'profile': profile, 'external': external, 'process': data['process'],
+        plan = {'printer': printer['id'], 'printer_name': printer['name'], 'profile': profile, 'external': external, 'process': data['process'], 'sheet': sheet,
                 'slots': [{'slot': s, 'tool': index[s], 'label': available[s]['label'], 'material': picked[s]['type'], 'color': available[s]['color'], 'preset': picked[s]['name']} for s in used]}
         with self.lock:
             folder = self.folder(key)
@@ -415,7 +417,9 @@ class Slicer:
         if job.get('kind') != 'slice' or job.get('state') != 'done' or not state['plan']: raise ValueError('Slice this model first')
         path = folder / job['result']['file']
         if job['result']['file'] not in ('print.gcode', 'print.gcode.3mf') or not path.is_file(): raise ValueError('The sliced file is missing. Slice again.')
-        return path, self.print_name(state['name'], path.name[len('print'):]), state['plan']
+        # Plates of one project are separate prints, so each needs its own file on the printer.
+        sheet = state['plan'].get('sheet')
+        return path, self.print_name(state['name'], (' plate %d' % sheet if sheet else '') + path.name[len('print'):]), state['plan']
 
     @staticmethod
     def print_name(name, suffix):
