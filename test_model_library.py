@@ -1,4 +1,4 @@
-import io, pathlib, tempfile, unittest, uuid
+import contextlib, io, pathlib, tempfile, unittest, uuid, zipfile
 from unittest.mock import patch
 from model_library import ModelLibrary,filename,identifier,fields
 
@@ -25,5 +25,21 @@ class LibraryTests(unittest.TestCase):
  def test_size_guard_runs_before_database(self):
   lib=ModelLibrary('/tmp',dsn='')
   with self.assertRaisesRegex(ValueError,'200 MB'):lib.upload(str(uuid.uuid4()),'part.stl',io.BytesIO(b'x'),201*1024*1024)
+ def test_printer_files_can_be_3mf_projects_or_sliced(self):
+  def archive(*names):
+   out=io.BytesIO()
+   with zipfile.ZipFile(out,'w') as z:
+    for name in names:z.writestr(name,'x')
+   return out.getvalue()
+  class DB:
+   def execute(self,sql,args=()):self.args=args;self.row={'archived':False} if 'archived FROM' in sql else {'id':args[0],'kind':args[3],'printer_profile':args[6]} if sql.startswith('INSERT') else {'id':args[0]};return self
+   def fetchone(self):return self.row
+  with tempfile.TemporaryDirectory() as temp:
+   lib=ModelLibrary(temp,dsn='');lib.db=lambda:contextlib.nullcontext(DB())
+   def upload(name,data,profile):return lib.upload(str(uuid.uuid4()),name,io.BytesIO(data),len(data),profile)
+   project=archive('3D/3dmodel.model')
+   self.assertEqual([upload('a.3mf',project,p)['kind'] for p in ('','snapmaker-u1','qidi-q2')],['model']*3)
+   self.assertEqual(upload('a.gcode.3mf',archive('Metadata/plate_1.gcode'),'qidi-q2')['kind'],'sliced')
+   with self.assertRaisesRegex(ValueError,'3MF or a sliced'):upload('a.stl',b'solid','qidi-q2')
 
 if __name__=='__main__':unittest.main()

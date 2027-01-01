@@ -205,7 +205,7 @@ class ModelLibrary:
                         if len(entries)>10000 or sum(i.file_size for i in entries)>512*1024*1024:raise ValueError('3MF archive is too large')
                         if any(re.fullmatch(r'Metadata/plate_[1-9][0-9]*[.]gcode',i.filename) for i in entries):kind='sliced'
                 except zipfile.BadZipFile:raise ValueError('Invalid 3MF archive') from None
-            if profile and kind!='sliced':raise ValueError('Upload pre-sliced G-code or a sliced 3MF for a printer variant')
+            if profile and kind!='sliced' and not name.lower().endswith('.3mf'):raise ValueError('Use a 3MF or a sliced G-code file for one printer')
             os.replace(temp,dest)
             try:
                 with self.db() as db:

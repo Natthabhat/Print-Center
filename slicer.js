@@ -698,7 +698,7 @@ async function startSlice(){
   if(!ready()||uploading)return;showError('');setMode('model');const body=request_(),mark=signature();$id('slGo').disabled=true;projectState=await api('/api/slicer',{action:'slice',...body});sliced=mark;save();follow();
  }catch(e){showError(e.message);render()}
 }
-window.openInSlicer=async file=>{toast('Opening the model…');try{const value=await api('/api/slicer',{action:'open',file});ui={...freshUi(),printer:ui?.printer||'',project:value.project};sliced='';save();location.hash='slice='+value.project}catch(e){toast(e.message)}};
+window.openInSlicer=async (file,printer='')=>{toast('Opening the model…');try{const value=await api('/api/slicer',{action:'open',file});ui={...freshUi(),printer:printer||ui?.printer||'',project:value.project};sliced='';save();location.hash='slice='+value.project}catch(e){toast(e.message)}};
 // Copies the sliced file to the printer once; later calls reuse the copy.
 async function send(note=t=>{$id('slSend').textContent=t}){
  const seq=projectState.job.seq;let value=await api('/api/slicer/project?id='+project);
