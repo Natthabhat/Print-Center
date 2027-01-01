@@ -40,6 +40,24 @@ def adapt_box(status):
             'slots':{'materials':materials,'last_loaded':extras.get('loaded_slot') or raw.get('loaded_slot')},'extruder':{'loaded':in_head},'config':{key:box.get(key) for key in SETTINGS}},
         'box_extras':{**extras,'b_endstop_state':raw.get('b_endstop_state'),'e_endstop_state':int(in_head),'box_button_state':operation.get('box_button_state',0)}}
 
+def start_options(variables):
+    """Choices this printer's PRINT_START reads from its saved variables, with their current values."""
+    value = {}
+    if 'warrig_once_mesh' in variables: value['bed_leveling'] = variables.get('warrig_skip_mesh') != 1
+    if 'enable_polar_cooler' in variables: value['polar_cooler'] = variables['enable_polar_cooler'] == 1
+    return value
+
+def start_settings(data, variables):
+    """Set those choices just before a print: levelling for that print only, the polar cooler until changed."""
+    offered, lines = start_options(variables), []
+    for key in ('bed_leveling','polar_cooler'):
+        if key not in data: continue
+        if type(data[key]) is not bool: raise ValueError('Choose on or off for each print option')
+        if key not in offered: raise ValueError('This printer does not offer that print option')
+        if key == 'bed_leveling': lines.append('SAVE_VARIABLE VARIABLE=warrig_once_mesh VALUE=%d' % (not data[key]))
+        else: lines.append('SAVE_VARIABLE VARIABLE=enable_polar_cooler VALUE=%d' % data[key])
+    return '\n'.join(lines)
+
 def mapping_script(data, status, filaments):
     box = status.get('multi_color_controller',{})
     if not box.get('hardware',{}).get('connected'): raise ValueError('Multimaterial box is disconnected')

@@ -20,7 +20,7 @@ from bambu import BambuFeed, validate_credentials
 from bambu_camera import BambuCamera
 from bambu_files import BambuFiles
 from camera_monitor import SnapmakerCamera
-from box_control import adapt_box, parse_catalog, box_script, plate_filaments, mapping_script
+from box_control import adapt_box, parse_catalog, box_script, plate_filaments, mapping_script, start_options, start_settings
 from slicer_jobs import Slicer, printer_slots, spare_slots
 import json, os, pathlib, secrets, urllib.request, urllib.parse, urllib.error, threading, ipaddress, time, posixpath, zipfile, io, re, math
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -115,6 +115,8 @@ def box_catalog():
         value = parse_catalog(response.read(262145).decode('utf-8'))
     with LOCK: CACHE[key] = value
     return value
+
+def saved_variables(): return (api('/printer/objects/query?save_variables')['status'].get('save_variables') or {}).get('variables') or {}
 
 def control_status():
     objects = api('/printer/objects/list')['objects']
@@ -1069,6 +1071,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(SLICER.options(printer_profile(printer), slots, offline))
             if path == '/api/slicer/settings':
                 return self.reply(SLICER.settings_page(printer_profile(selected(query.get('printer', [''])[0]))))
+            if path == '/api/slicer/start-options':
+                CURRENT.printer = selected(query.get('printer', [''])[0])
+                return self.reply(start_options(saved_variables()) if printer_profile(CURRENT.printer) == 'qidi-q2' else {})
             if path == '/api/slicer/profiles':
                 try: return self.reply({'profiles': SLICER.file_profiles(query.get('id', [''])[0], printer_profile(selected(query.get('printer', [''])[0])))})
                 except ValueError as error: return self.reply({'error': str(error)}, 404)
@@ -1476,7 +1481,15 @@ class Handler(BaseHTTPRequestHandler):
                     # 3MF in its cache before issuing SDCARD_PRINT_FILE.
                     start_filename = normalized_existing_print(filename)
                     prepare_recording(start_filename)
-                    result = api('/printer/print/start', {'filename': start_filename}, timeout=60)
+                    extra = start_settings(data, saved_variables()) if {'bed_leveling','polar_cooler'} & set(data) else ''
+                    if extra: api('/printer/gcode/script', {'script': extra})
+                    try: result = api('/printer/print/start', {'filename': start_filename}, timeout=60)
+                    except Exception:
+                        # The levelling choice is for this print only; never leave it behind for the next one.
+                        if data.get('bed_leveling') is not None:
+                            try: api('/printer/gcode/script', {'script': 'SAVE_VARIABLE VARIABLE=warrig_once_mesh VALUE=-1'})
+                            except Exception: pass
+                        raise
                 else:
                     if data.get('toolheads') is not None:
                         if printer_profile(CURRENT.printer) != 'snapmaker-u1': raise ValueError('Toolhead selection is only available on the Snapmaker U1')

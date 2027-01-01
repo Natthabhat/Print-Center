@@ -502,6 +502,7 @@ class Slicer:
             project = self.read(folder / 'project.json')
             project['name'] = name
             self.write(folder / 'project.json', project)
+            if (self.sends.get(key) or {}).get('state') != 'sending': self.sends.pop(key, None)  # the next send uses the new name
 
     def send(self, key, upload):
         """Copy the sliced file to its printer in the background: upload(source, bytes, filename) -> {'filename'}."""

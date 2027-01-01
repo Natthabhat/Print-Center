@@ -56,7 +56,14 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slstart{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 #slOpenDialog{width:min(560px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:18px;font-size:13px}#slOpenDialog h2{margin:0;font-size:16px}#slOpenDialog h3{margin:18px 0 8px;font-size:13px}#slOpenDialog .notice{margin:6px 0 12px}#slOpenUpload{width:100%}.slfind{display:flex;gap:8px}.slfind input{flex:1}.slfind select{flex:0 1 170px}
 #slOpenList{height:min(42vh,340px);overflow-y:auto;margin:10px -6px 0;padding:0 6px;scrollbar-width:thin}#slOpenList>p{color:var(--muted);line-height:1.5;margin:12px 2px}#slicerView .slfile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px;background:none;border-color:transparent}#slicerView .slfile:hover:not(:disabled),#slicerView .slfile:focus-visible{background:var(--c2f2f2f)}.slfile .thumb{width:44px;height:44px;border-radius:7px;background:var(--c141414);display:grid;place-items:center;flex:none;overflow:hidden;color:var(--muted)}.slfile img{width:100%;height:100%;object-fit:contain}.slfile .who{display:grid;gap:2px;min-width:0;flex:1}.slfile .who>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slfile small{color:var(--muted);font-weight:400}#slOpenMore{width:100%;margin-top:6px}
-#slicerPrint{width:min(440px,calc(100vw - 32px))}#slicerPrint h3{font-size:13px;margin:14px 0 6px;color:var(--muted);font-weight:500}.slmap{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);align-items:center;gap:10px;border-top:1px solid var(--edge);padding:9px 0;font-size:13px}.slmap .from{display:grid;gap:6px;min-width:0}.slmap .from>span{display:flex;align-items:center;gap:8px;min-width:0}.slmap .from>span>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slmap .to,.slmap small{color:var(--muted)}.slmap .spool{display:grid;gap:1px;min-width:0;overflow-wrap:anywhere}.slcheck{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
+#slicerPrint{width:min(720px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box;padding:0 22px 20px;font-size:13px}.slsendhead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -22px 16px;padding:11px 12px 11px 22px;background:var(--panel);border-bottom:1px solid var(--edge)}.slsendhead h2{margin:0;font-size:15px}#slicerPrint .slsendhead button,#slicerPrint .slsendname button{background:none;border-color:transparent;padding:5px 9px;color:var(--muted);display:inline-grid;place-items:center}#slicerPrint .slicon{width:16px;height:16px}
+#slicerPrint h3{display:flex;align-items:center;gap:12px;font-size:13px;margin:18px 0 9px;color:var(--muted);font-weight:600}#slicerPrint h3:after{content:"";flex:1;border-top:1px solid var(--edge)}.slsendtop{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:center}.slsendpic{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;background:var(--c141414);overflow:hidden}.slsendpic img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}.slsendpic img[hidden],#slicerPrint [hidden]{display:none}.slsendinfo{min-width:0}.slsendname{display:flex;align-items:center;gap:4px;min-height:34px}.slsendname b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slsendname input{flex:1;min-width:0}.slsendstats{display:flex;gap:26px;margin-top:6px}.slsendstats span{display:grid;gap:1px}.slsendstats b{font-size:15px}#slicerPrint small{color:var(--muted);font-weight:400}
+.slsendprinter{display:flex;gap:8px;align-items:stretch}.slsendprinter .card{display:flex;align-items:center;gap:10px;border:1px solid var(--edge);border-radius:9px;padding:8px 10px;min-width:0}.slsendprinter .card:first-child{flex:1}.slsendprinter .card.plate{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}.slsendprinter .who{display:grid;gap:1px;min-width:0;flex:1;font-weight:600}.slsendprinter img,.slsendprinter .card>svg{width:36px;height:36px;object-fit:contain;border-radius:7px;flex:none}.slsendprinter .state{color:var(--yellow);font-size:12px;white-space:nowrap}.slsendprinter .state.ok{color:var(--green,#30a46c)}#slPrintRefresh{padding:0 10px;display:grid;place-items:center}
+.sltiles{display:flex;flex-wrap:wrap;gap:10px;padding:12px;border-radius:10px;background:var(--c141414)}.sltilebox{display:grid;gap:4px;justify-items:center;width:78px}.sltilebox small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}#slicerPrint .sltile{width:78px;padding:0;border:2px solid var(--edge);border-radius:8px;overflow:hidden;display:grid;background:var(--panel);box-sizing:border-box}#slicerPrint button.sltile:hover,#slicerPrint .sltile[aria-expanded=true]{border-color:var(--accent)}#slicerPrint button.sltile:disabled{opacity:1}.sltile .material{padding:4px 2px;font-size:12px;font-weight:600;text-align:center;border-bottom:1px solid var(--edge)}.sltile .from{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 0;color:var(--muted)}
+.slpickrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-top:8px;padding:9px 12px;border:1px solid var(--accent);border-radius:10px}.slpickrow .what{display:grid;gap:3px}.slpickrow .what>span{display:flex;align-items:center;gap:7px}#slicerPrint .slslots button{padding:2px;border:2px solid transparent;background:none;line-height:0;border-radius:9px}#slicerPrint .slslots button[aria-pressed=true]{border-color:var(--accent)}
+.sloptions{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--edge)}.sloptions:empty{display:none}.sloption{display:flex;align-items:center;justify-content:space-between;gap:10px}.sloption>span{display:grid;gap:1px;min-width:0}.sloption .slseg{flex:none}#slicerPrint .slseg button{border:0;border-radius:0;padding:6px 13px;font-size:12.5px;background:none}#slicerPrint .slseg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}#slPrintError{margin-top:10px}#slPrintError.soft{color:var(--yellow)}#slicerPrint .slcheck{margin-top:16px}#slicerPrint .actions{justify-content:flex-end}
+@media(max-width:600px){#slicerPrint{padding:0 14px 16px}.slsendhead{margin:0 -14px 12px;padding-left:14px}.slsendtop{grid-template-columns:1fr;gap:10px}.slsendpic{aspect-ratio:auto;height:150px}.slsendprinter{flex-wrap:wrap}.slsendprinter .card:first-child{flex:1 1 200px}.slsendprinter .card.plate{flex:1 1 100%;flex-direction:row;justify-content:space-between;align-items:center}.sloptions{grid-template-columns:1fr}#slicerPrint .actions{display:grid;grid-template-columns:1fr 1fr}}
+.slcheck{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
 .slfilament{width:min(520px,calc(100vw - 24px));max-width:none;padding:18px;box-sizing:border-box;font-size:13px}.slfilament h2{margin:0;font-size:16px;display:flex;gap:9px;align-items:center}.slfilament .formbody{height:min(58vh,520px);overflow-y:auto;padding:0 12px;margin:0 -12px}.slfilament input:not([type=checkbox]),.slfilament select{padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box}
 @media(max-width:980px){.slwork{display:flex;flex-direction:column;height:auto;min-height:0}.slstage{height:58vh;min-height:380px;order:0;overflow:visible;border-radius:12px}.slstage canvas{border-radius:12px}.slside{order:1;overflow:visible}.sltop{flex-wrap:wrap}.sltop #slName{order:-1;width:100%;flex:1 1 100%}.sltop .slgo{flex:1 1 40%}.slinfo{left:12px;bottom:52px}.slalerts{top:auto;bottom:84px}.slresult{position:static;width:auto;max-height:none;margin-top:calc(58vh + 10px)}.slwork.previewing .slstage{height:auto;min-height:0;background:none;border:0}.slwork.previewing .slstage canvas{height:58vh;background:var(--c151515)}.slwork.previewing .sllayers{bottom:auto;height:calc(58vh - 20px)}.slwork.previewing .slviews{bottom:auto;top:calc(58vh - 48px)}.slwork.previewing .slinfo{display:none}.slstage .slsheets{right:auto;left:10px;bottom:56px;max-width:calc(100% - 20px)}.slstage.sheets .slinfo{bottom:102px}.slstage.sheets .slalerts{bottom:134px}.slwork.previewing .slsheets{bottom:auto;top:calc(58vh - 92px);max-width:calc(100% - 70px)}.previewing .sheets .slresult{max-height:none}.slwork.previewing .slside{display:none}.slformtabs{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.slformtabs button{flex:none}.slstage{margin-bottom:var(--gizmo,0px)}.slgizmo{top:calc(100% + 8px);left:0;right:0;max-width:none;padding:8px 10px}}
 `;
@@ -99,7 +106,15 @@ const markup=`
  <div id="slOpenList" aria-live="polite"></div><div class="actions"><button type="button" id="slOpenClose">Cancel</button></div></dialog>
 <dialog id="slFilamentDialog" class="slfilament" aria-labelledby="slFilamentTitle"><h2 id="slFilamentTitle"></h2><div id="slFilamentForm"></div><div class="actions"><button type="button" id="slFilamentReset">Undo changes</button><button type="button" class="primary" id="slFilamentClose">Done</button></div></dialog>
 <dialog id="slPresetDialog" aria-labelledby="slPresetTitle"><h2 id="slPresetTitle">Save print profile</h2><p class="notice">Keeps the current process settings so you can pick them for any model on this kind of printer.</p><input id="slPresetName" maxlength="80" aria-label="Preset name" style="width:100%"><p class="slerror" id="slPresetError" hidden></p><div class="actions"><button type="button" id="slPresetCancel">Cancel</button><button type="button" class="primary" id="slPresetSave">Save</button></div></dialog>
-<dialog id="slicerPrint" aria-labelledby="slPrintTitle"><h2 id="slPrintTitle">Start print</h2><p id="slPrintInfo" class="notice"></p><div id="slPrintSlots"></div><label class="slcheck"><input type="checkbox" id="slPrintClear">The build plate is clean and empty</label><p class="slerror" id="slPrintError" hidden></p><div class="actions"><button type="button" id="slPrintCancel">Cancel</button><button type="button" class="primary" id="slPrintStart" disabled>Start print</button></div></dialog>`;
+<dialog id="slicerPrint" aria-labelledby="slPrintTitle"><div class="slsendhead"><h2 id="slPrintTitle">Send print job</h2><button type="button" id="slPrintCancel" aria-label="Close">✕</button></div>
+ <div class="slsendtop"><div class="slsendpic"><img id="slPrintImage" alt="" hidden></div><div class="slsendinfo">
+  <div class="slsendname"><b id="slPrintName"></b><input id="slPrintRename" maxlength="120" aria-label="Project name" hidden><button type="button" id="slPrintEdit" title="Rename" aria-label="Rename" data-icon-name="pencil"></button></div>
+  <div class="slsendstats"><span><small>Time</small><b id="slPrintTime"></b></span><span><small>Filament</small><b id="slPrintGrams"></b></span></div>
+  <h3>Printer</h3><div class="slsendprinter"><div class="card" id="slPrintPrinter"></div><button type="button" id="slPrintRefresh" title="Check the printer again" aria-label="Check the printer again" data-icon-name="rotate"></button><div class="card plate"><small>Plate</small><span id="slPrintPlate"></span></div></div></div></div>
+ <h3>Filament</h3><div class="sltiles" id="slPrintSlots"></div><div class="slpickrow" id="slPrintPick" hidden></div>
+ <div class="sloptions" id="slPrintOptions"></div>
+ <label class="slcheck"><input type="checkbox" id="slPrintClear">The build plate is clean and empty</label><p class="slerror" id="slPrintError" role="status" hidden></p>
+ <div class="actions"><button type="button" id="slPrintSend">Send without printing</button><button type="button" class="primary" id="slPrintStart" disabled>Print</button></div></dialog>`;
 
 // ---- small helpers ----
 const api=(path,data)=>libraryRequest(path,data);
@@ -400,7 +415,10 @@ function build(){
  $id('slDownload').onclick=()=>{const a=el('a',{href:'/api/slicer/download?id='+project,download:''});document.body.append(a);a.click();a.remove()};
  $id('slSend').onclick=async()=>{const b=$id('slSend');b.disabled=true;try{const name=await send();toast('Sent '+name+' to '+printer().name)}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='Send to printer'}};
  $id('slSave').onclick=async()=>{const b=$id('slSave');b.disabled=true;try{await api('/api/slicer',{action:'library',project});toast('Saved to the Model library')}catch(e){toast(e.message)}finally{b.disabled=false}};
- $id('slPrint').onclick=openPrint;$id('slPrintCancel').onclick=()=>$id('slicerPrint').close();$id('slPrintClear').onchange=printReady;$id('slPrintStart').onclick=startPrint;
+ $id('slPrint').onclick=openPrint;$id('slPrintCancel').onclick=()=>$id('slicerPrint').close();$id('slPrintClear').onchange=renderSend;$id('slPrintStart').onclick=startPrint;$id('slPrintSend').onclick=sendOnly;$id('slPrintRefresh').onclick=checkPrinter;$id('slPrintImage').onerror=()=>{$id('slPrintImage').hidden=true};
+ $id('slPrintEdit').onclick=()=>{job_.naming=true;renderSend();const i=$id('slPrintRename');i.value=projectState.name;i.focus();i.select()};
+ const named=async keep=>{if(!job_?.naming)return;job_.naming=false;const name=$id('slPrintRename').value.trim();try{if(keep&&name&&name!==projectState.name){projectState=await api('/api/slicer',{action:'rename',project,name});render()}}catch(e){job_.error=e.message}renderSend()};
+ $id('slPrintRename').onblur=()=>named(true);$id('slPrintRename').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();named(true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();named(false)}};
  $id('slFilamentClose').onclick=()=>$id('slFilamentDialog').close();$id('slFilamentReset').onclick=()=>{delete ui.filamentSettings[editingSlot];filamentForm.refresh();commit()};$id('slFilamentDialog').onclose=()=>{editingSlot=null;filamentForm=null;$id('slFilamentForm').replaceChildren()};
  // plate interaction
  view.on={select(n,more){closeMenu();if(n==null){if(!more)selected.clear()}else if(more){selected.has(n)?selected.delete(n):selected.add(n)}else if(!selected.has(n)||selected.size>1)selected=new Set([n]);render()},isSelected:n=>selected.has(n),
@@ -577,7 +595,7 @@ function render(){
  const isFresh=fresh(),missing=!ok||!usedColors().length||usedColors().some(c=>!slotOf(ui.colors[c.id])?.loaded),blocked=[...trouble.values()].includes('out');
  const go=$id('slGo');go.disabled=busyJob||missing||blocked||!options.ready||uploading||isFresh;go.textContent=busyJob&&projectState?.job.kind==='slice'?'Slicing…':'Slice plate'+(ui.sheets>1?' '+ui.at:'');go.classList.toggle('primary',!isFresh);
  const print=$id('slPrint');print.textContent='Print plate'+(ui.sheets>1?' '+ui.at:'');print.disabled=!isFresh||!!options.offline;print.classList.toggle('primary',isFresh);$id('slSend').disabled=!isFresh||!!options.offline;
- renderResult();hint();view.selected=selected;view.draw();
+ renderResult();hint();view.selected=selected;view.draw();renderSend();
 }
 function renderSheets(){
  const box=$id('slSheets'),many=ui.sheets>1;box.hidden=!ready()||!ui.items.length&&!many;$id('slStage').classList.toggle('sheets',!box.hidden);if(box.hidden)return;
@@ -588,6 +606,12 @@ function renderSheets(){
  box.replaceChildren(el('span',{textContent:many?'Plate':'Plate 1'}),...many?[tabs]:[],add,...many?[drop]:[]);
  const now=tabs.children[ui.at-1];if(many&&now)tabs.scrollLeft=now.offsetLeft-tabs.clientWidth/2+now.offsetWidth/2;
 }
+/** The loaded spools as buttons, with the one this model colour prints from marked. */
+function slotPicker(c,colors,disabled=false){
+ const slots=el('span',{className:'slslots'});slots.setAttribute('role','group');slots.setAttribute('aria-label','Filament for '+c.name);
+ for(const s of options.slots){if(!s.loaded)continue;const b=el('button',{type:'button',disabled,title:s.external?'External spool':[s.label,s.vendor,s.name].filter(Boolean).join(' · ')},badge(s.label,s.color));b.setAttribute('aria-pressed',String(ui.colors[c.id]===s.id));b.setAttribute('aria-label',s.label);b.onclick=()=>{ui.colors[c.id]=s.id;if(s.external||slotOf(ui.colors[colors.find(x=>x!==c)?.id])?.external)for(const x of colors)if(!!slotOf(ui.colors[x.id])?.external!==!!s.external)ui.colors[x.id]=s.id;commit()};slots.append(b)}
+ return slots;
+}
 function renderFilaments(){
  const used=ok_()?usedSlots():[];
  $id('slProfiles').replaceChildren(...options.slots.filter(s=>s.loaded).map(s=>{
@@ -595,8 +619,7 @@ function renderFilaments(){
   pick.onchange=()=>{ui.filaments[s.id]=pick.value;delete ui.filamentSettings[s.id];commit()};const edit=el('button',{type:'button',className:'slib'+(Object.keys(ui.filamentSettings[s.id]||{}).length?' changed':''),title:'Filament settings for '+s.label},icon('pencil'));edit.setAttribute('aria-label',edit.title);edit.onclick=()=>openFilament(s);
   const row=el('div',{className:'slrow',title:s.external?'External spool':[s.vendor,s.name].filter(Boolean).join(' ')},pick,edit);row.prepend(badge(s.label,s.color));if(used.length&&!used.includes(s.id))row.style.opacity=.6;return row}));
  const colors=model&&ok_()?usedColors():[];
- $id('slColors').replaceChildren(...colors.length?[el('div',{className:'slrow'},el('span',{textContent:'Model colours → spool',style:'flex:1'}))]:[],...colors.map(c=>{const slots=el('span',{className:'slslots'});slots.setAttribute('role','group');slots.setAttribute('aria-label','Filament for '+c.name);
-  for(const s of options.slots){if(!s.loaded)continue;const b=el('button',{type:'button',title:s.external?'External spool':[s.label,s.vendor,s.name].filter(Boolean).join(' · ')},badge(s.label,s.color));b.setAttribute('aria-pressed',String(ui.colors[c.id]===s.id));b.setAttribute('aria-label',s.label);b.onclick=()=>{ui.colors[c.id]=s.id;if(s.external||slotOf(ui.colors[colors.find(x=>x!==c)?.id])?.external)for(const x of colors)if(!!slotOf(ui.colors[x.id])?.external!==!!s.external)ui.colors[x.id]=s.id;commit()};slots.append(b)}
+ $id('slColors').replaceChildren(...colors.length?[el('div',{className:'slrow'},el('span',{textContent:'Model colours → spool',style:'flex:1'}))]:[],...colors.map(c=>{const slots=slotPicker(c,colors);
   return el('div',{className:'slcolor'},dot(c.hex),el('span',{className:'name',textContent:c.name,title:c.name}),slots)}));
 }
 const ok_=()=>ready()&&objectsByKey.size>0;
@@ -625,11 +648,6 @@ function renderProcess(){
 }
 /** Model colours printed from one spool. Only right while the slice matches the page. */
 const colorsOn=s=>s?usedColors().filter(c=>ui.colors[c.id]===s.slot):[];
-/** Start print: each group of model colours → its spool. */
-function colorRow(f){
- const s=projectState.plan.slots.find(x=>x.tool===f.slot),colors=colorsOn(s);
- return el('div',{className:'slmap'},el('div',{className:'from'},...colors.length?colors.map(c=>el('span',{title:c.name},dot(c.hex),el('span',{textContent:c.name}))):[el('span',{},el('span',{textContent:'Supports'}))]),el('span',{className:'to',textContent:'→'}),badge(s?.label||'?',s?.color||f.color),el('div',{className:'spool'},el('span',{textContent:s?.preset||f.type}),el('small',{textContent:f.grams.toFixed(1)+' g'})));
-}
 const slotRow=(f,extra)=>{const s=projectState.plan.slots.find(x=>x.tool===f.slot);return el('div',{className:'slused'},el('span',{},...colorsOn(s).map(c=>{const d=dot(c.hex);d.title=c.name;return d}),badge(s?.label||'?',s?.color||f.color),s?.preset||f.type),el('span',{textContent:extra}))};
 function renderResult(){
  if(!fresh())return;const r=projectState.job.result;$id('slTime').textContent=duration(r.seconds);$id('slGrams').textContent=r.grams.toFixed(1)+' g';$id('slCount').textContent=r.layers||'—';
@@ -691,23 +709,65 @@ async function send(note=t=>{$id('slSend').textContent=t}){
  while(value.send?.state==='sending'){await new Promise(r=>setTimeout(r,800));value=await api('/api/slicer/project?id='+project)}
  if(value.send?.state!=='done')throw Error(value.send?.error||'Could not send the file');if(value.send.seq!==seq)throw Error('This project was sliced again. Try once more.');return value.send.filename;
 }
-let printing=false,idle=false;
-function printReady(){$id('slPrintStart').disabled=printing||!idle||!$id('slPrintClear').checked}
+// ---- Send print job ----
+let job_=null; // the open window: {state, idle, error, options, timelapse, pick, naming, busy}
+const sendOpen=()=>!!job_&&$id('slicerPrint').open;
+const REMEMBER='printCenterTimelapse:';
 async function openPrint(){
- const target=printer(),r=projectState.job.result;idle=false;printing=false;$id('slPrintClear').checked=false;$id('slPrintError').hidden=true;$id('slPrintStart').textContent='Start print';
- $id('slPrintInfo').textContent=target.name+' · '+duration(r.seconds)+' · '+r.grams.toFixed(1)+' g. Checking the printer…';$id('slPrintSlots').replaceChildren(el('h3',{textContent:'Model colours → spool'}),...r.filaments.map(colorRow));printReady();$id('slicerPrint').showModal();
- let message='';try{const live=await api('/api/status?printer='+encodeURIComponent(target.id)),now=live.status?.print_stats?.state;idle=['standby','complete','cancelled'].includes(now);if(!idle)message=live.error||target.name+' is '+(now||'not ready')+'. Use “Send to printer” now and start it later.'}catch(e){message=e.message}
- $id('slPrintInfo').textContent=target.name+' · '+duration(r.seconds)+' · '+r.grams.toFixed(1)+' g';$id('slPrintError').hidden=!message;$id('slPrintError').textContent=message;printReady();
+ let timelapse=false;try{timelapse=localStorage.getItem(REMEMBER+ui.printer)==='1'}catch{}
+ job_={state:'',idle:false,error:'',options:{},timelapse,pick:null,box:null,naming:false,busy:'',result:projectState.job.result};
+ $id('slPrintClear').checked=false;$id('slicerPrint').showModal();renderSend();await checkPrinter();
+}
+async function checkPrinter(){
+ const mine=job_,target=printer();mine.state='Checking…';mine.idle=false;mine.error='';renderSend();
+ try{const [live,extra]=await Promise.all([api('/api/status?printer='+encodeURIComponent(target.id)),target.profile==='qidi-q2'?api('/api/slicer/start-options?printer='+encodeURIComponent(target.id)).catch(()=>({})):{}]),now=live.status?.print_stats?.state;
+  mine.idle=['standby','complete','cancelled'].includes(now);mine.state=mine.idle?'Ready':now?now[0].toUpperCase()+now.slice(1):'Not ready';mine.options={...extra,...mine.options};if(!mine.idle)mine.error=live.error||target.name+' is '+(now||'not ready')+'. You can send the file now and start it later.';
+ }catch(e){mine.state='Offline';mine.error=e.message}
+ if(job_===mine)renderSend();
+}
+/** One model colour as a tile: its material on its own colour, and the spool it prints from. */
+function colorTile(c){
+ const s=slotOf(ui.colors[c.id]),[r,g,b]=rgb(c.hex),top=el('span',{className:'material',textContent:s?.material||options.filaments.find(f=>f.id===(ui.filaments[s?.id]??s?.preset))?.type||'—'});top.style.background=c.hex;top.style.color=r*.3+g*.59+b*.11>.55?'#111':'#fff';
+ const tile=el('button',{type:'button',className:'sltile',title:c.name+' prints from '+(s?.label||'no spool'),disabled:busyJob||!!job_.busy},top,el('span',{className:'from'},badge(s?.label||'?',s?.color),icon('down')));tile.setAttribute('aria-label',tile.title+'. Change');tile.setAttribute('aria-expanded',String(job_.pick===c.id));
+ tile.onclick=()=>{job_.pick=job_.pick===c.id?null:c.id;renderSend();[...$id('slPrintSlots').querySelectorAll('.sltile')][usedColors().findIndex(x=>x.id===c.id)]?.focus()};return el('div',{className:'sltilebox'},tile,el('small',{textContent:c.name,title:c.name}));
+}
+function onOff(label,tip,value,set,disabled){
+ const seg=el('div',{className:'slseg'});seg.setAttribute('role','group');seg.setAttribute('aria-label',label);for(const [text,on] of [['On',true],['Off',false]]){const b=el('button',{type:'button',textContent:text,disabled:!!disabled});b.setAttribute('aria-pressed',String(value===on));b.onclick=()=>{if(value!==on){set(on);renderSend()}};seg.append(b)}
+ return el('div',{className:'sloption'},el('span',{},el('span',{textContent:label}),el('small',{textContent:tip})),seg);
+}
+function renderSend(){
+ if(!sendOpen()||!ready()||!projectState)return;const j=job_,target=printer(),same=fresh();if(same)j.result=projectState.job.result;const r=j.result,colors=usedColors(),lock=busyJob||!!j.busy;
+ const picture='/api/slicer/image?id='+project+'&seq='+projectState.job.seq,image=$id('slPrintImage');if(same&&image.dataset.src!==picture){image.dataset.src=picture;image.hidden=false;image.src=picture}
+ const name=$id('slPrintName'),input=$id('slPrintRename');name.textContent=projectState.name+(ui.sheets>1?' plate '+ui.at:'');name.title=name.textContent;name.hidden=$id('slPrintEdit').hidden=j.naming;input.hidden=!j.naming;$id('slPrintEdit').disabled=lock;
+ $id('slPrintTime').textContent=same?duration(r.seconds):'—';$id('slPrintGrams').textContent=same?r.grams.toFixed(1)+' g':'—';
+ $id('slPrintPrinter').replaceChildren(...printerRow(target),el('span',{className:'state'+(j.idle?' ok':''),textContent:j.state}));$id('slPrintPlate').textContent=options.plates.find(p=>p.id===ui.plate)?.name||'';$id('slPrintRefresh').disabled=!!j.busy||j.state==='Checking…';
+ const spare=same?r.filaments.filter(f=>!colorsOn(projectState.plan.slots.find(x=>x.tool===f.slot)).length):[];
+ $id('slPrintSlots').replaceChildren(...colors.map(colorTile),...spare.map(f=>{const s=projectState.plan.slots.find(x=>x.tool===f.slot);return el('div',{className:'sltilebox'},el('div',{className:'sltile'},el('span',{className:'material',textContent:f.type}),el('span',{className:'from'},badge(s?.label||'?',s?.color||f.color))),el('small',{textContent:'Supports'}))}));
+ const chosen_=colors.find(c=>c.id===j.pick),pick=$id('slPrintPick');pick.hidden=!chosen_;if(chosen_){const s=slotOf(ui.colors[chosen_.id]);pick.replaceChildren(el('span',{className:'what'},el('span',{},dot(chosen_.hex),' '+chosen_.name+' prints from'),el('small',{textContent:s?s.label+' · '+(options.filaments.find(f=>f.id===(ui.filaments[s.id]??s.preset))?.name||s.material):'No spool'})),slotPicker(chosen_,colors,lock))}
+ const rows=[],ext=options.slots.find(s=>s.external&&s.loaded),boxed=options.slots.some(s=>!s.external&&s.loaded);
+ if(target.profile!=='bambu-x2d')rows.push(onOff('Timelapse','Recorded by Print Center',j.timelapse,v=>{j.timelapse=v;try{localStorage.setItem(REMEMBER+target.id,v?'1':'0')}catch{}},j.busy));
+ if('bed_leveling'in j.options)rows.push(onOff('Auto bed leveling','Off uses the saved bed mesh',j.options.bed_leveling,v=>{j.options.bed_leveling=v},j.busy));
+ if(ext&&boxed){const on=!colors.some(c=>slotOf(ui.colors[c.id])?.external);rows.push(onOff('Enable box',colors.length>1?'Off prints everything from the external spool':'Off uses the external spool',on,v=>{if(v){for(const c of colors){delete ui.colors[c.id];if(j.box?.[c.id]!=null)ui.colors[c.id]=j.box[c.id]}autoMap()}else{j.box=Object.fromEntries(colors.map(c=>[c.id,ui.colors[c.id]]));for(const c of colors)ui.colors[c.id]=ext.id}commit()},lock))}
+ if('polar_cooler'in j.options)rows.push(onOff('Polar cooler','Stays set on the printer',j.options.polar_cooler,v=>{j.options.polar_cooler=v},j.busy));
+ $id('slPrintOptions').replaceChildren(...rows);
+ const error=$id('slPrintError'),note=j.busy?'':!same&&!busyJob&&!$id('slError').hidden?$id('slError').textContent:!same&&!busyJob?'The spools changed, so this plate needs slicing again.':j.error;error.hidden=!note;error.textContent=note;error.classList.toggle('soft',!same&&$id('slError').hidden);
+ const go=$id('slPrintStart'),only=$id('slPrintSend');$id('slPrintClear').disabled=!!j.busy;only.disabled=lock||!same||j.state==='Offline';
+ go.textContent=j.busy||(busyJob?'Slicing… '+(projectState.job.progress||0)+'%':same?'Print':'Slice again');go.disabled=lock||(same?!j.idle||!$id('slPrintClear').checked:$id('slGo').disabled);
+}
+async function sendOnly(){
+ const j=job_,target=printer();j.error='';j.busy='Sending…';renderSend();
+ try{const filename=await send(()=>{});$id('slicerPrint').close();toast('Sent '+filename+' to '+target.name)}catch(e){j.error=e.message}j.busy='';renderSend();
 }
 async function startPrint(){
- const plan=projectState.plan,used=projectState.job.result.filaments.map(f=>plan.slots.find(s=>s.tool===f.slot)).filter(Boolean),target=printer();printing=true;printReady();$id('slPrintError').hidden=true;
- try{const filename=await send(t=>{$id('slPrintStart').textContent=t});$id('slPrintStart').textContent='Starting…';const body={action:'start',printer:target.id,filename,plate_confirmed:true};
-  if(plan.profile==='qidi-q2')Object.assign(body,{timelapse:false,use_box:!plan.external,mapping:plan.external?{}:Object.fromEntries(used.map(s=>[s.tool,s.slot]))});
-  else if(plan.profile==='snapmaker-u1')Object.assign(body,{timelapse:false,toolheads:used.map(s=>({slot:s.slot,material:s.material,color:s.color}))});
+ if(!fresh()){job_.error='';await startSlice();renderSend();return}
+ const j=job_,plan=projectState.plan,used=projectState.job.result.filaments.map(f=>plan.slots.find(s=>s.tool===f.slot)).filter(Boolean),target=printer();j.error='';j.busy='Sending…';renderSend();
+ try{const filename=await send(()=>{});j.busy='Starting…';renderSend();const body={action:'start',printer:target.id,filename,plate_confirmed:true};
+  if(plan.profile==='qidi-q2')Object.assign(body,{timelapse:j.timelapse,use_box:!plan.external,mapping:plan.external?{}:Object.fromEntries(used.map(s=>[s.tool,s.slot]))},j.options);
+  else if(plan.profile==='snapmaker-u1')Object.assign(body,{timelapse:j.timelapse,toolheads:used.map(s=>({slot:s.slot,material:s.material,color:s.color}))});
   else Object.assign(body,{plate:1,use_ams:true,ams_mapping:Object.fromEntries(used.map(s=>[s.tool+1,s.slot]))});
   await api('/api/control',body);$id('slicerPrint').close();toast('Print started on '+target.name);location.hash='printer='+encodeURIComponent(target.id);
- }catch(e){$id('slPrintError').hidden=false;$id('slPrintError').textContent=e.message}
- printing=false;$id('slPrintStart').textContent='Start print';printReady();
+ }catch(e){j.error=e.message}
+ j.busy='';renderSend();
 }
 
 // ---- 3D view (WebGL 2, drawn only when something changes) ----
