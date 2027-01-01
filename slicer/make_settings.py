@@ -42,8 +42,8 @@ def definitions(code):
         for limit in ('min', 'max'):
             try: option[limit] = float(re.sub(r'f$', '', fields[limit]))
             except (KeyError, ValueError): pass
-        values = [text(v) for v in re.findall(r'enum_values\.(?:push_back|emplace_back)\(((?:[^()]|\([^()]*\))*)\)', body)]
-        labels = [text(v) for v in re.findall(r'enum_labels\.(?:push_back|emplace_back)\(((?:[^()]|\([^()]*\))*)\)', body)]
+        values = [text(v) for v in re.findall(r'enum_values\.(?:push_back|emplace_back)\(((?:' + LITERAL + r'|[^()"]|\((?:' + LITERAL + r'|[^()"])*\))*)\)', body)]
+        labels = [text(v) for v in re.findall(r'enum_labels\.(?:push_back|emplace_back)\(((?:' + LITERAL + r'|[^()"]|\((?:' + LITERAL + r'|[^()"])*\))*)\)', body)]
         if not values and (m := re.search(r'enum_values\s*=\s*\{(.*?)\};', body, re.S)): values = [text(v) for v in re.findall(LITERAL, m[1])]
         if not labels and (m := re.search(r'enum_labels\s*=\s*\{(.*?)\};', body, re.S)): labels = [text(v) for v in re.findall(LITERAL, m[1])]
         for kept, field in ((values, 'enum_values'), (labels, 'enum_labels')):
@@ -51,7 +51,7 @@ def definitions(code):
             if not kept and source and source[1] in names: kept.extend(names[source[1]][field])
         names[name] = {'enum_values': values, 'enum_labels': labels}
         if alias: names[alias] = names[name]
-        if option['type'] == 'enum': option['choices'] = [[v, l] for v, l in zip(values, labels or values)]
+        if option['type'] == 'enum': option['choices'] = [[v, l] for v, l in zip(values, labels or values)] if len(labels or values) == len(values) else None  # build() refuses a list it cannot read
         found[key] = option
     return found
 
@@ -110,16 +110,20 @@ def build(source, defaults):
     process = pages(function(tab, 'void TabPrint::build()'), options)
     body = function(tab, 'void TabFilament::build()')
     filament = pages(body.replace('add_filament_overrides_page();', function(tab, 'void TabFilament::add_filament_overrides_page()')), options)
-    per_object = set()
+    per_object, per_part = set(), set()
     for name in ('PrintObjectConfig', 'PrintRegionConfig'):
         block = re.search(r'PRINT_CONFIG_CLASS_DEFINE\(\s*%s,(.*?)\n\)' % name, header, re.S)[1]
-        per_object |= set(re.findall(r'\(\(\s*ConfigOption[\w<>:\s]*,\s*(\w+)\s*\)\)', block))
+        found = set(re.findall(r'\(\(\s*ConfigOption[\w<>:\s]*,\s*(\w+)\s*\)\)', block))
+        per_object |= found
+        if name == 'PrintRegionConfig': per_part = found
     used = keys_of(process) | keys_of(filament)
     base = {options[k]['from'] for k in used if options[k].get('from')}
     rows = {}
     for key in sorted(used):
         option = {k: v for k, v in options[key].items() if v not in ('', None, False)}
-        if key in per_object and key in keys_of(process): option['object'] = True
+        if key in per_object and key in keys_of(process):
+            option['object'] = True
+            if key in per_part: option['part'] = True  # also works for one part of an object
         if option['type'] == 'enum' and not option.get('choices'): raise ValueError('No choices found for ' + key)
         rows[key] = option
     values = {}

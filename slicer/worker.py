@@ -3,12 +3,13 @@
 It has no network. Each project folder holds job.json (written by the app) and state.json (written
 here). A job runs when its "seq" is newer than the state's; a newer job or a "cancel" stops it.
 """
-import base64, gzip, io, json, os, pathlib, re, shutil, signal, subprocess, sys, threading, time, traceback, zipfile
+import base64, gzip, io, json, os, pathlib, re, secrets, shutil, signal, subprocess, sys, threading, time, traceback, zipfile
 
 import numpy as np
 
 import meshes
 import scad
+import solids
 from meshes import ModelError
 from toolpaths import write_preview
 
@@ -21,8 +22,8 @@ TIME_LIMIT = 20 * 60
 GCODE_THUMBNAILS = {'snapmaker-u1': (48, 300)}
 
 
-# Saving has its own request, so the sliced file of a project stays the latest job.
-JOBS = {'job': ('job.json', 'state.json'), 'save': ('save.json', 'save-state.json')}
+# Saving and modelling have their own requests, so the sliced file of a project stays the latest job.
+JOBS = {'job': ('job.json', 'state.json'), 'save': ('save.json', 'save-state.json'), 'edit': ('edit.json', 'edit-state.json')}
 
 
 class Cancelled(Exception):
@@ -62,6 +63,15 @@ class Job:
         shutil.rmtree(path, ignore_errors=True)
         path.mkdir()
         return path
+
+
+def clash(log):
+    """Why OrcaSlicer refused the settings. Its result only says that it did; the reason is the last thing it printed before."""
+    reason = (re.findall(r'([^\n]+)\n+run found error', log) or [''])[-1].strip()
+    if 'Organic' in reason and 'ayer height' in reason: return 'Different layer heights do not work with organic tree supports. Choose another support style, such as Tree Hybrid, or turn supports off.'
+    if 'rime tower' in reason and 'layer height' in reason: return 'With a prime tower, every model on the plate needs the same layer heights. Turn the prime tower off, or put the models on separate plates.'
+    if re.fullmatch(r'[A-Z][^\[\]{}]{15,300}[.!]', reason): return 'OrcaSlicer cannot slice this: ' + reason
+    return 'OrcaSlicer cannot use these settings together. Undo your last changes and slice again.'
 
 
 def run_orca(job, arguments, cwd, begin=5, end=80):
@@ -105,7 +115,7 @@ def run_orca(job, arguments, cwd, begin=5, end=80):
         text = str(result.get('error_string') or 'OrcaSlicer stopped unexpectedly (code %s)' % process.returncode)
         # Its wording is meant for people uploading a 3MF; here the fix is on this page.
         text = text.replace(' Please verify the slicing of all plates in Orca Slicer before uploading.', '')
-        if 'incorrect slicing parameters' in text: text = 'OrcaSlicer cannot use these settings together. Undo your last changes and slice again.'
+        if 'incorrect slicing parameters' in text: text = clash((cwd / 'orca.log').read_text(errors='replace'))
         if 'print-by-object' in text: text += ' Move the models further apart, or set Print sequence to By layer.'
         raise ModelError(text)
     return result
@@ -142,8 +152,9 @@ def read_sources(job, keep=False):
     sources = []
     for index, source in enumerate(job.data['sources']):
         path = job.folder / 'sources' / source['file']
-        job.update(progress=int(80 * index / len(job.data['sources'])), message='Reading ' + source['name'])
-        if path.suffix in ('.step', '.stp'):
+        job.update(progress=int(80 * index / len(job.data['sources'])), message='Reading ' + source['name'], reading=source['file'])
+        if path.suffix == '.made': sources.append((solids.read_made(path) if path.is_file() else [], None, False))  # no file: the edit failed or was undone long ago
+        elif path.suffix in ('.step', '.stp'):
             sources.append((read_step(job, path, source['name']), {}, False))
         else: sources.append(meshes.read_model(path, source['name'], keep))
         job.check()
@@ -166,14 +177,24 @@ def noted(job, objects):
     return saved
 
 
-def inspect(job):
+def inspect(job, seq=None):
     """Read every source file, then save its parts for slicing and a light mesh for the browser."""
     sources = read_sources(job)
     objects, colors = meshes.number_colors(sources)
     saved = noted(job, objects)
-    parts = job.work('parts')
-    described, blob, number = [], io.BytesIO(), 0
-    for index, obj in enumerate(objects):
+    parts, blob = job.work('parts'), io.BytesIO()
+    described = describe(job, objects, parts, blob)
+    job.update(progress=90, message='Preparing the 3D view')
+    (job.folder / 'mesh.tmp').write_bytes(blob.getvalue())
+    os.replace(job.folder / 'mesh.tmp', job.folder / 'mesh.bin')
+    write_json(job.folder / 'model.json', {'seq': seq or job.seq, 'objects': described, 'colors': colors, 'saved': saved})
+    return {'objects': len(described), 'colors': len(colors)}
+
+
+def describe(job, objects, parts, blob, first=0, number=0):
+    """Store objects for slicing and add what the browser draws to blob. Returns their rows for model.json."""
+    described = []
+    for index, obj in enumerate(objects, first):
         solid = np.concatenate([p['v'] for p in obj['parts'] if p['subtype'] == 'normal_part'])
         low, high = solid.min(0), solid.max(0)
         center = np.array([(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]], np.float32)
@@ -183,24 +204,90 @@ def inspect(job):
             np.savez(parts / ('%d.npz' % number), v=part['v'], f=part['f'])
             write_json(parts / ('%d.json' % number), {str(k): c for k, c in part['paint'].items()})
             row = {'part': number, 'name': part['name'], 'color': part['color'], 'subtype': part['subtype'], 'painted': bool(part['paint'])}
-            if part['subtype'] == 'normal_part':
-                v, f, groups = meshes.display_mesh(part)
-                row['vertices'] = [blob.tell(), len(v)]
-                blob.write(v.astype('<f4').tobytes())
-                row['faces'] = [blob.tell(), f.size]
-                blob.write(f.astype('<u4').tobytes())
-                row['groups'] = groups
-                faces += len(part['f'])
+            if part.get('settings'): row['settings'] = part['settings']
+            if part.get('meta'): row['own'] = {str(k): v for k, v in list(part['meta'].items())[:400] if isinstance(v, str)}
+            v, f, groups = meshes.display_mesh(part)
+            row['vertices'] = [blob.tell(), len(v)]
+            blob.write(v.astype('<f4').tobytes())
+            row['faces'] = [blob.tell(), f.size]
+            blob.write(f.astype('<u4').tobytes())
+            row['groups'] = groups
+            if part['subtype'] == 'normal_part': faces += len(part['f'])
             rows.append(row)
             number += 1
         described.append({'id': index, 'name': obj['name'], 'plate': obj['plate'], 'printable': obj['printable'], 'source': obj['source'],
                           'size': [round(float(x), 2) for x in high - low], 'triangles': faces, 'parts': rows, **{k: obj[k] for k in ('at', 'own') if k in obj}})
         job.check()
-    job.update(progress=90, message='Preparing the 3D view')
-    (job.folder / 'mesh.tmp').write_bytes(blob.getvalue())
-    os.replace(job.folder / 'mesh.tmp', job.folder / 'mesh.bin')
-    write_json(job.folder / 'model.json', {'seq': job.seq, 'objects': described, 'colors': colors, 'saved': saved})
-    return {'objects': len(described), 'colors': len(colors)}
+    return described
+
+
+# ---- modelling ---------------------------------------------------------------------------------
+
+def part_settings(item, index, part):
+    """Settings of one part: as changed on the page, or as it was made."""
+    return item.get('parts', {}).get(str(index), part.get('settings') or {})
+
+
+def on_plate(folder, model, item):
+    """An object as it stands on the plate, with project colours and its own painting."""
+    source = next((o for o in model['objects'] if o['id'] == item['id']), None)
+    if source is None: raise ModelError('This model changed. Reload the page and try again.')
+    swaps = {int(k): c for k, c in item.get('colors', {}).items()}
+    shown = lambda c: swaps.get(c, c)
+    painted = read_json(folder / 'paint' / (item['paint'] + '.json')) if item.get('paint') else None
+    if item.get('paint') and not painted: raise ModelError('The painting on this model was not saved. Paint it again.')
+    parts = []
+    for index, row in enumerate(source['parts']):
+        with np.load(folder / 'parts' / ('%d.npz' % row['part']), allow_pickle=False) as data: v, f = data['v'].astype(np.float64), data['f'].astype(np.int64)
+        if row['subtype'] != 'normal_part': paint, states = {}, {}
+        elif painted:
+            paint = meshes.unpack_paint(painted['parts'].get(str(index)), len(f))
+            states = {i + 1: shown(c) for i, c in enumerate(painted['palette'])}
+        else:
+            paint = {int(k): c for k, c in read_json(folder / 'parts' / ('%d.json' % row['part'])).items()}
+            states = {c: shown(c) for c in range(1, 64)}
+        trees = {code: meshes.map_tree(meshes.decode_paint(code), states) for code in set(paint.values())}
+        parts.append({'name': row['name'], 'subtype': row['subtype'], 'color': shown(row['color']), 'settings': part_settings(item, index, row),
+                      'v': v @ np.array(item['matrix'], np.float64), 'f': f, 'trees': {face: trees[code] for face, code in paint.items() if trees[code]}})
+    low, high = solids.bounds([p for p in parts if p['subtype'] == 'normal_part'])
+    shift = np.array([item['x'] - (low[0] + high[0]) / 2, item['y'] - (low[1] + high[1]) / 2, -low[2]])
+    for part in parts: part['v'] = part['v'] + shift
+    return {'name': source['name'], 'parts': parts}
+
+
+def edit_model(job):
+    """One modelling step. The new objects go into a file of their own, next to the ones they replace, so undo needs no work here."""
+    data, folder = job.data, job.folder
+    model = read_json(folder / 'model.json')
+    if not model: raise ModelError('Add a model first')
+    job.update(progress=10, message='Working on the model…')
+    objects = [on_plate(folder, model, item) for item in data['objects']]
+    job.check()
+    made, report = solids.run(data, objects, job.work('edit-work'))
+    job.check()
+    job.update(progress=70, message='Preparing the 3D view')
+    results, first = [], len(model['objects'])
+    for index, obj in enumerate(made):
+        low, high = solids.bounds([p for p in obj['parts'] if p['subtype'] == 'normal_part'])
+        row = {'index': index, 'role': obj.get('role', ''), 'x': round(float(low[0] + high[0]) / 2, 4), 'y': round(float(low[1] + high[1]) / 2, 4)}
+        if value := solids.painting(obj['parts']):
+            key = secrets.token_hex(16)
+            (folder / 'paint').mkdir(mode=0o700, exist_ok=True)
+            write_json(folder / 'paint' / (key + '.json'), value[0])
+            row['paint'] = {'key': key, 'used': value[1]}
+        for part in obj['parts']: part['paint'] = {}
+        results.append(row)
+    solids.save_made(folder / 'sources' / data['file'], made)
+    for file in data.get('drop', []): (folder / 'sources' / file).unlink(missing_ok=True)
+    seq = 'e%d' % job.seq
+    if data.get('drop'): inspect(job, seq)
+    else:
+        for obj in made: obj.update(source=data['source'], plate=1, printable=True)
+        with (folder / 'mesh.bin').open('ab') as blob:
+            blob.seek(0, io.SEEK_END)
+            rows = describe(job, made, folder / 'parts', blob, first, 1 + max(p['part'] for o in model['objects'] for p in o['parts']))
+        write_json(folder / 'model.json', {**model, 'seq': seq, 'objects': model['objects'] + rows})
+    return {'file': data['file'], 'objects': results, 'notes': report}
 
 
 # ---- slice -------------------------------------------------------------------------------------
@@ -211,7 +298,7 @@ def load_objects(folder, wanted, slots):
     objects = {}
     for item in wanted:
         # Copies that share rotation, scale and settings are one object with several places.
-        key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint')], sort_keys=True)
+        key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint'), item.get('parts')], sort_keys=True)
         if key in objects:
             objects[key]['places'].append([item['x'], item['y']])
             continue
@@ -228,7 +315,7 @@ def load_objects(folder, wanted, slots):
             paint = {int(k): c for k, c in read_json(folder / 'parts' / ('%d.json' % row['part'])).items()}
             slotted = bool(painting) and row['subtype'] == 'normal_part'
             if slotted: paint = meshes.remap_paint(meshes.unpack_paint(painting['parts'].get(str(index)), len(f)), {i + 1: own.get(c, 0) for i, c in enumerate(painting['palette'])})
-            parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'v': v, 'f': f, 'paint': paint, 'slotted': slotted})
+            parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'settings': part_settings(item, index, row), 'v': v, 'f': f, 'paint': paint, 'slotted': slotted})
         objects[key] = {'slots': own, 'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'places': [[item['x'], item['y']]], 'settings': item['settings']}
     return list(objects.values())
 
@@ -374,7 +461,9 @@ def save_project(job):
                 paintings[item['paint']] = painting = read_json(job.folder / 'paint' / (item['paint'] + '.json'))
                 if not painting: raise ModelError('The painting on this model was not saved. Paint it again.')
             for part in objects[item['id']]['parts']:
-                if part['subtype'] != 'normal_part': continue
+                if part['subtype'] != 'normal_part':
+                    if part['color']: used.add(swapped(item, part['color']))
+                    continue
                 used |= {swapped(item, c) for c in (part['color'], *(painting['palette'] if item.get('paint') else meshes.paint_states(part['paint'])))}
         hidden = [i for i in data.get('hidden', []) if i < len(objects)]
         used |= {c for i in hidden for p in objects[i]['parts'] if p['subtype'] == 'normal_part' for c in (p['color'], *meshes.paint_states(p['paint']))}
@@ -387,17 +476,17 @@ def save_project(job):
             painting, parts = paintings.get(item.get('paint')), []
             for index, part in enumerate(source['parts']):
                 paint = part['paint']
-                if part['subtype'] != 'normal_part': color = 0
+                if part['subtype'] != 'normal_part': color = own.get(part['color'], 0) if part['color'] else 0
                 else:
                     color = own.get(part['color'], 1)
                     if painting: paint = meshes.remap_paint(meshes.unpack_paint(painting['parts'].get(str(index)), len(part['f'])), {i + 1: own.get(c, 0) for i, c in enumerate(painting['palette'])})
                     else: paint = meshes.remap_paint(paint, own)
-                parts.append({**part, 'color': color, 'paint': paint})
+                parts.append({**part, 'color': color, 'paint': paint, **({'meta': part_settings(item, index, part)} if str(index) in item.get('parts', {}) or part.get('settings') else {})})
             extra = [{**p, 'color': p['extruder'] if source['source'] == base else 0, 'paint': {}} for p in source.get('extra', [])]
             return {'name': source['name'], 'parts': parts, 'extra': extra, 'meta': source.get('meta', {})}
         rows = {}
         for item in data['objects']:
-            key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint')], sort_keys=True)
+            key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint'), item.get('parts')], sort_keys=True)
             if key not in rows: rows[key] = {**dress(objects[item['id']], item), 'matrix': item['matrix'], 'settings': item['settings'], 'places': []}
             rows[key]['places'].append((item['plate'], middle[0] + item['x'], middle[1] + item['y'], 1, {'at': [item['x'], item['y']], 'settings': item['own']}))
         count, layout = len(data['plates']), 'Metadata/model_settings.config'
@@ -449,7 +538,7 @@ def run(folder, data, name='job'):
     job = Job(folder, data, name)
     try:
         job.update()
-        value = {'inspect': inspect, 'slice': slice_model, 'save': save_project}[data['kind']](job)
+        value = {'inspect': inspect, 'slice': slice_model, 'save': save_project, 'edit': edit_model}[data['kind']](job)
         job.update(state='done', progress=100, message='', result=value)
     except Cancelled: job.update(state='cancelled', message='Cancelled')
     except ModelError as error: job.update(state='error', error=str(error))
@@ -458,7 +547,7 @@ def run(folder, data, name='job'):
         traceback.print_exc()
         job.update(state='error', error='Could not process this model. It may be damaged.')
     finally:
-        for part in ('work', 'convert'): shutil.rmtree(folder / part, ignore_errors=True)
+        for part in ('work', 'convert', 'edit-work'): shutil.rmtree(folder / part, ignore_errors=True)
         (folder / 'library.tmp').unlink(missing_ok=True)
 
 

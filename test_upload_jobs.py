@@ -120,6 +120,21 @@ class UploadEndpointTests(unittest.TestCase):
         self.assertEqual(state['state'], 'done')
         self.assertEqual(saved, {'data': b'G1X1', 'length': 4, 'filename': 'part.gcode'})
 
+    def test_stopped_uploads_free_their_place(self):
+        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
+        jobs = UploadJobs(folder.name, app.UPLOAD_LIMIT)
+        with patch.object(app, 'UPLOADS', jobs):
+            for _ in range(12):
+                uid = jobs.start('qidi', 'part.gcode', 4)['upload']
+                self.assertEqual(self.handler('/api/upload/cancel', json.dumps({'upload': uid}).encode())[0], 200)
+            self.assertEqual(self.handler('/api/upload/cancel', b'{"upload": "../x"}')[0], 200)
+            uid = jobs.start('qidi', 'part.gcode', 4)['upload']
+            class Source:  # the browser gives up while a chunk is on its way
+                def read(self, size): jobs.cancel(uid); return b'G1X1'
+            jobs.chunk(uid, 0, Source(), 4)
+            with self.assertRaises(ValueError): jobs.finish(uid, None)
+        self.assertEqual((jobs.jobs, list(pathlib.Path(folder.name).iterdir())), ({}, []))
+
     def test_printer_timeout_becomes_clear_error(self):
         import urllib.error
         printer = {'id': 'qidi', 'url': 'http://192.0.2.1:7125'}

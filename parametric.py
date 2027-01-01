@@ -84,6 +84,8 @@ class Parametric:
     def __init__(self, root, worker_ready):
         self.root, self.worker_ready, self.lock = pathlib.Path(root), worker_ready, threading.Lock()
 
+    def fonts(self): return self.read(self.root / 'fonts.json') or []
+
     def folder(self, tool):
         if not isinstance(tool, str) or not KEY.fullmatch(tool) or not (self.root / tool / 'tool.json').is_file(): raise ValueError('Tool not found')
         return self.root / tool
@@ -107,7 +109,7 @@ class Parametric:
                  'picture': picture.stat().st_mtime_ns // 1000 if picture.is_file() else None}
         if not full: return value
         parameters = data.get('parameters') or []
-        return {**value, 'parameters': parameters, 'fonts': self.read(self.root / 'fonts.json') or [] if any(p.get('kind') == 'font' for p in parameters) else []}
+        return {**value, 'parameters': parameters, 'fonts': self.fonts() if any(p.get('kind') == 'font' for p in parameters) else []}
 
     def list(self):
         rows = []

@@ -17,6 +17,11 @@ ARG FONTS=d50d12f162efc7bde4ce60f64b03949c56c9f317
 COPY fonts.sha256 /opt/
 RUN mkdir fonts && cd fonts && cut -c67- ../fonts.sha256 | xargs -P 8 -I{} sh -c 'mkdir -p $(dirname {}) && curl -fsSL -o {} https://raw.githubusercontent.com/google/fonts/'${FONTS}'/ofl/{}' \
  && sha256sum --quiet -c ../fonts.sha256 && chmod -R a+rX .
+# Solid geometry for the modelling tools: Manifold (Apache 2.0) and fast-simplification (MIT).
+COPY wheels.sha256 /opt/
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && mkdir wheels python && cd wheels \
+ && python3 -m pip download --no-cache-dir --no-deps --only-binary=:all: --require-hashes -r ../wheels.sha256 \
+ && python3 -m pip install --no-cache-dir --no-deps --no-index --no-compile --break-system-packages --target ../python *.whl && chmod -R a+rX ../python
 
 FROM ubuntu:24.04 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends g++ libocct-data-exchange-dev libocct-modeling-algorithms-dev && rm -rf /var/lib/apt/lists/*
@@ -35,7 +40,8 @@ COPY --from=fetch /opt/openscad /opt/openscad
 COPY --from=fetch /opt/fonts /usr/share/fonts/truetype/print-center
 RUN fc-cache -f
 COPY --from=build /src/step2stl /usr/local/bin/step2stl
+COPY --from=fetch /opt/python /usr/local/lib/python3.12/dist-packages
 WORKDIR /app
-COPY worker.py scad.py meshes.py toolpaths.py presets.json.gz ./
+COPY worker.py scad.py solids.py meshes.py toolpaths.py presets.json.gz ./
 USER 1000:1000
 CMD ["python3", "worker.py"]

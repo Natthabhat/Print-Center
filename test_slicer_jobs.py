@@ -1,5 +1,5 @@
-import copy, io, json, pathlib, tempfile, time, unittest, zipfile
-import u1_filament
+import copy, io, json, pathlib, tempfile, time, unittest, unittest.mock, zipfile
+import slicer_jobs, u1_filament
 from box_control import adapt_box, box_script, mapping_script
 from slicer_jobs import Slicer, printer_slots, spare_slots
 
@@ -65,7 +65,7 @@ class SlicerTests(unittest.TestCase):
         self.key = self.slicer.add(None, 'my part.stl', io.BytesIO(b'solid'), 5)['project']
         self.folder = pathlib.Path(self.temporary.name) / 'slicer' / self.key
         part = lambda c, groups: {'color': c, 'subtype': 'normal_part', 'groups': groups}
-        (self.folder / 'model.json').write_text(json.dumps({'seq': 1, 'colors': [], 'objects': [{'id': 1, 'parts': [part(1, [[1, 0, 3], [2, 3, 3]])]}]}))
+        (self.folder / 'model.json').write_text(json.dumps({'seq': 1, 'colors': [], 'objects': [{'id': 1, 'source': 0, 'parts': [part(1, [[1, 0, 3], [2, 3, 3]])]}]}))
         self.slots = printer_slots('qidi-q2', adapt_box(new_box()))
         presets = self.slicer.catalog('qidi-q2')['filaments']
         petg, pla = (next(f['id'] for f in presets if f['type'] == kind) for kind in ('PETG', 'PLA'))
@@ -178,6 +178,50 @@ class SlicerTests(unittest.TestCase):
             with self.subTest(bad), self.assertRaises(ValueError): self.slicer.save_paint(self.key, key, bad)
         for name in ('../../x', '', 'A' * 32):
             with self.assertRaises(ValueError): self.slicer.save_paint(self.key, name, good)
+
+    def test_modelling_steps(self):
+        plane = {'op': 'cut', 'axes': IDENTITY, 'at': [0, 0, 5], 'keep': {'upper': True, 'lower': True}}
+        pin = {'type': 'dowel', 'style': 'prism', 'shape': 'circle', 'size': 5, 'depth': 5, 'gap': .2, 'deep_gap': .3, 'at': [0, 0, 5]}
+        cube = {'op': 'add', 'shape': {'kind': 'cube', 'x': 5, 'y': 5, 'z': 5}, 'at': [0, 0, 0], 'axes': IDENTITY, 'subtype': 'modifier_part'}
+        edit = lambda **data: self.slicer.edit(self.key, {'objects': [thing(x=0, y=0)], **data}, 'qidi-q2')
+        bad = [{'op': 'x'}, {**plane, 'objects': []}, {**plane, 'objects': [thing(), thing()]}, {**plane, 'at': [0, 0]}, {**plane, 'at': [0, 0, float('nan')]}, {**plane, 'axes': 1}, {**plane, 'place': {'upper': 'x'}},
+               {**plane, 'connectors': [{**pin, 'size': -1}]}, {**plane, 'connectors': [pin] * 61}, {**plane, 'connectors': [pin], 'groove': {'depth': 5, 'width': 12, 'flap': 60, 'angle': 0, 'gap': .1, 'deep_gap': .1}},
+               {'op': 'boolean', 'mode': 'x'}, {'op': 'split', 'into': 'x'}, {'op': 'simplify', 'ratio': 2}, {'op': 'mirror', 'axis': 3}, {'op': 'parts', 'parts': [{'part': 9, 'remove': True}]}, {'op': 'parts', 'parts': [{'part': 0, 'color': 0}]},
+               {**cube, 'shape': {'kind': 'x'}}, {**cube, 'shape': {'kind': 'cube', 'x': 0, 'y': 5, 'z': 5}}, {**cube, 'subtype': 'x'}, {**cube, 'settings': {'machine_start_gcode': 'M112'}}, {**cube, 'objects': []},
+               {**cube, 'shape': {'kind': 'svg', 'svg': '<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]><svg/>', 'width': 5, 'depth': 1}}, {**cube, 'objects': [thing(x=0, y=0, parts={'7': {}})]}]
+        for data in bad:
+            with self.subTest(data), self.assertRaises(ValueError): edit(**data)
+        self.assertFalse((self.folder / 'edit.json').exists())
+        self.assertEqual(edit(**plane, connectors=[pin])['edit']['state'], 'queued')
+        job = json.loads((self.folder / 'edit.json').read_text()); self.assertEqual(job['kind'], 'edit'); self.assertEqual(job['connectors'][0]['at'], [0, 0, 5])
+        with self.assertRaises(ValueError): edit(**plane)  # one at a time
+        self.slicer.cancel_edit(self.key); self.assertTrue(json.loads((self.folder / 'edit.json').read_text())['cancel'])
+
+    def test_another_tab_keeps_its_edited_models(self):
+        def edit(tab, keep=()):
+            self.slicer.edit(self.key, {'op': 'repair', 'objects': [thing(x=0, y=0)], 'tab': tab * 16, 'keep_files': list(keep)}, 'qidi-q2')
+            job = json.loads((self.folder / 'edit.json').read_text()); (self.folder / 'edit-state.json').write_text(json.dumps({'seq': job['seq'], 'state': 'done'}))
+            return job
+        with unittest.mock.patch.object(slicer_jobs, 'MAX_MADE', 3):
+            first, second, *rest = edit('a'), edit('b'), *(edit('b') for _ in range(4))
+        dropped = {f for job in rest for f in job['drop']}
+        self.assertIn(second['file'], dropped); self.assertNotIn(first['file'], dropped)
+
+    def test_parts_have_their_own_settings(self):
+        model = json.loads((self.folder / 'model.json').read_text())
+        model['objects'][0]['parts'] += [{'color': 0, 'subtype': 'modifier_part', 'groups': [[0, 0, 3]]}, {'color': 0, 'subtype': 'negative_part', 'groups': [[0, 0, 3]]}]
+        (self.folder / 'model.json').write_text(json.dumps(model))
+        self.run_slice(objects=[thing(parts={'1': {'sparse_infill_density': '60%'}})])
+        self.assertEqual(json.loads((self.folder / 'job.json').read_text())['objects'][0]['parts']['1']['sparse_infill_density'], '60%')
+        self.run_slice(objects=[thing(parts={'1': {'layer_height': '0.1'}})])
+        # These only work for a whole model.
+        for parts in ({'0': {'layer_height': '0.1'}}, {'1': {'brim_type': 'no_brim'}}, {'1': {'post_process': 'x'}}, {'5': {}}, {'x': {}}, []):
+            with self.subTest(parts), self.assertRaises(ValueError): self.run_slice(objects=[thing(parts=parts or {'-1': {}})])
+
+    def test_names_in_lists_belong_to_their_values(self):
+        options = self.slicer.schema()['options']
+        self.assertEqual(dict(options['support_style']['choices'])['tree_hybrid'], 'Tree Hybrid'); self.assertEqual(dict(options['support_style']['choices'])['grid'], 'Grid')
+        self.assertIn('snake', dict(options['print_order']['choices']))
 
     def test_old_paintings_are_cleared(self):
         names = ['%032x' % n for n in range(45)]

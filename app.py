@@ -722,6 +722,8 @@ def slicer_action(data):
             return bambu_files().upload(source, length, name) if plan['profile'] == 'bambu-x2d' else upload_print_file(source, length, name)
         return SLICER.send(key, upload)
     if action == 'save': return SLICER.save(key, data, printer_profile(selected(data.get('printer'))))
+    if action == 'edit': return SLICER.edit(key, data, printer_profile(selected(data.get('printer'))))
+    if action == 'edit-cancel': return SLICER.cancel_edit(key)
     if action == 'save-commit':
         path, file, before = SLICER.saved_file(key, data.get('seq'))
         row = LIBRARY.replace(file, path, before)
@@ -1087,6 +1089,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(SLICER.options(printer_profile(printer), slots, offline))
             if path == '/api/slicer/settings':
                 return self.reply(SLICER.settings_page(printer_profile(selected(query.get('printer', [''])[0]))))
+            if path == '/api/slicer/fonts': return self.reply({'fonts': TOOLS.fonts()})
             if path == '/api/slicer/start-options':
                 CURRENT.printer = selected(query.get('printer', [''])[0])
                 return self.reply(start_options(saved_variables()) if printer_profile(CURRENT.printer) == 'qidi-q2' else {})
@@ -1269,7 +1272,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authenticated():
             return
         path = urllib.parse.urlsplit(self.path).path
-        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line', '/api/slicer', '/api/slicer/paint', '/api/tools'):
+        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/upload/cancel', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line', '/api/slicer', '/api/slicer/paint', '/api/tools'):
             return self.reply({'error': 'Not found'}, 404)
         if not self.host_ok() or self.headers.get('X-Control-Token') != TOKEN:
             return self.reply({'error': 'Refresh this dashboard before using controls'}, 403)
@@ -1289,9 +1292,10 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError: raise ValueError('Invalid upload offset')
                 try: return self.reply(UPLOADS.chunk(query.get('upload', [''])[0], offset, self.rfile, length))
                 except UploadBusy as error: return self.reply({'error': str(error)}, 409)
-            if path in ('/api/upload/start', '/api/upload/finish'):
+            if path in ('/api/upload/start', '/api/upload/finish', '/api/upload/cancel'):
                 if not 0 < length <= 8192: raise ValueError('Invalid request size')
                 data = json.loads(self.rfile.read(length))
+                if path == '/api/upload/cancel': return self.reply(UPLOADS.cancel(data.get('upload')))
                 if path == '/api/upload/finish': return self.reply(UPLOADS.finish(data.get('upload'), save_upload))
                 if data.get('slicer') is True:
                     if data.get('project'): SLICER.folder(data['project'])

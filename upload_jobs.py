@@ -84,7 +84,17 @@ class UploadJobs:
             with self.lock:
                 job['busy'] = False
                 job['touched'] = time.time()
+                if job['state'] == 'cancelled': self._drop(uid)
         return {'received': job['received']}
+
+    def cancel(self, uid):
+        """Forget an upload the browser gave up on. One that is already being saved goes on."""
+        with self.lock:
+            job = self.jobs.get(uid) if isinstance(uid, str) else None
+            if job and job['state'] == 'receiving':
+                job['state'] = 'cancelled'
+                if not job['busy']: self._drop(uid)
+        return {'upload': uid, 'state': 'cancelled'}
 
     def finish(self, uid, save):
         """Start save(job, source) in the background; poll status() for its result."""

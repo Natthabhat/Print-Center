@@ -10,6 +10,10 @@ SETTINGS = PRESETS.with_name('settings.json.gz')
 SOURCES = ('.stl', '.obj', '.step', '.stp', '.3mf')
 LIMIT = 200 * 1024 * 1024
 MAX_SOURCES, MAX_ITEMS, MAX_PRESETS = 10, 100, 60
+MAX_MADE = 40  # modelling steps kept before the ones nothing needs any more are cleared
+MADE = re.compile(r'\d+\.made')
+PART_TYPES = ('normal_part', 'negative_part', 'modifier_part', 'support_blocker', 'support_enforcer')
+SHAPES = {'cube': ('x', 'y', 'z'), 'cylinder': ('d', 'z'), 'cone': ('d', 'z'), 'sphere': ('d',), 'torus': ('d', 'tube'), 'disc': ('d', 'z'), 'prism': ('d', 'z'), 'text': ('size', 'depth'), 'svg': ('width', 'depth')}
 KEEP, KEEP_SECONDS = 12, 14 * 86400
 PROJECT = re.compile(r'[0-9a-f]{32}')
 PAINT_CODE = re.compile(r'[0-9A-F]+')
@@ -306,7 +310,7 @@ class Slicer:
             if key:
                 folder = self.folder(key)
                 project = self.read(folder / 'project.json')
-                if len(project['sources']) >= MAX_SOURCES: raise ValueError('Up to %d models fit in one project' % MAX_SOURCES)
+                if sum(not s.get('made') and not s.get('gone') for s in project['sources']) >= MAX_SOURCES: raise ValueError('Up to %d models fit in one project' % MAX_SOURCES)
             else:
                 self.cleanup()
                 key = secrets.token_hex(16)
@@ -335,6 +339,11 @@ class Slicer:
             folder = self.folder(key)
             project = self.read(folder / 'project.json')
             if file not in [s['file'] for s in project['sources']]: raise ValueError('Model not found')
+            later = project['sources'][[s['file'] for s in project['sources']].index(file) + 1:]
+            if any(s.get('made') for s in later):  # edited models may use its colours, and those are numbered by file
+                next(s for s in project['sources'] if s['file'] == file)['gone'] = True
+                self.write(folder / 'project.json', project)
+                return {'project': key}
             project['sources'] = [s for s in project['sources'] if s['file'] != file]
             (folder / 'sources' / file).unlink(missing_ok=True)
             if project['sources']: self.submit(folder, project, 'inspect', sources=project['sources'])
@@ -355,7 +364,7 @@ class Slicer:
             state = {'seq': job.get('seq'), 'kind': job.get('kind'), 'state': 'cancelled' if job.get('cancel') else 'queued', 'progress': 0, 'message': 'Waiting for the slicer…' if self.worker_ready() else 'The slicer service is not running'}
         elif job.get('cancel') and state.get('state') == 'running': state = {**state, 'state': 'cancelled'}
         return {'project': key, 'name': project['name'], 'sources': project['sources'], 'library_model': project.get('library_model') or '', 'job': state, 'plan': project.get('plan'), 'send': self.sends.get(key),
-                'library': self.library_link(folder, project), 'save': self.save_state(folder)}
+                'library': self.library_link(folder, project), 'save': self.save_state(folder), 'edit': self.edit_state(folder)}
 
     # ---- saving to the Model library ----
     def library_link(self, folder, project):
@@ -364,11 +373,160 @@ class Slicer:
         if not link or link['file'] not in [s['file'] for s in project['sources']]: return None
         return {'id': link['id'], 'name': link['name'], 'loses': self.file_notes(folder / 'sources' / link['file'])}
 
-    def save_state(self, folder):
-        request, state = self.read(folder / 'save.json'), self.read(folder / 'save-state.json') or {}
+    def save_state(self, folder, kind='save', fields=('seq', 'state', 'progress', 'error')):
+        request, state = self.read(folder / (kind + '.json')), self.read(folder / (kind + '-state.json')) or {}
         if not request: return None
-        if state.get('seq') != request['seq']: return {'seq': request['seq'], 'state': 'queued', 'progress': 0}
-        return {k: state.get(k) for k in ('seq', 'state', 'progress', 'error')}
+        if state.get('seq') != request['seq']: return {'seq': request['seq'], 'state': 'cancelled' if request.get('cancel') else 'queued', 'progress': 0}
+        return {k: state.get(k) for k in fields}
+
+    def edit_state(self, folder): return self.save_state(folder, 'edit', ('seq', 'state', 'progress', 'message', 'error', 'result'))
+
+    # ---- modelling ----
+    def edit(self, key, data, profile):
+        """Queue one modelling step (cut, boolean, text…). Its result is added to the project; the page then swaps the models."""
+        model, op = self.model(key), data.get('op')
+        def number(value, low, high, name='value'):
+            if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high: raise ValueError('The %s must be between %g and %g' % (name, low, high))
+            return value
+        def choice(value, options):
+            if not isinstance(value, str) or value not in options: raise ValueError('Invalid choice for this tool')
+            return value
+        def vector(value, limit=5000):
+            if not isinstance(value, list) or len(value) != 3: raise ValueError('Invalid position')
+            return [number(v, -limit, limit, 'position') for v in value]
+        def table(value):
+            if not isinstance(value, list) or len(value) != 3: raise ValueError('Invalid direction')
+            return [vector(row) for row in value]
+        def record(value, kind=dict):
+            if not isinstance(value, kind): raise ValueError('Invalid request')
+            return value
+        color = lambda v: int(number(v, 1, LAST_COLOR, 'color'))
+        title = lambda v, other: (re.sub(r'[\x00-\x1f\x7f\ud800-\udfff]+', ' ', v).strip()[:80] if isinstance(v, str) else '') or other
+        base = self.raw(profile)['process'][self.catalog(profile)['default_process']]
+        by_id, rows = {o['id']: o for o in model['objects']}, []
+        wanted = record(data.get('objects', []), list)
+        if len(wanted) > MAX_ITEMS: raise ValueError('Select up to %d models' % MAX_ITEMS)
+        for item in wanted:
+            source = by_id.get(item['id']) if type(record(item).get('id')) is int else None
+            if source is None: raise ValueError('This model changed. Reload the page and try again.')
+            row = {'id': source['id'], 'matrix': self.turn(item.get('matrix')), 'x': number(item.get('x'), -5000, 5000, 'position'), 'y': number(item.get('y'), -5000, 5000, 'position')}
+            swaps = record(item.get('colors') or {})
+            if not all(k.isdecimal() for k in swaps): raise ValueError('Invalid object colours')
+            if swaps: row['colors'] = {k: color(v) for k, v in swaps.items()}
+            if item.get('paint') is not None: self.paint(key, item['paint']); row['paint'] = item['paint']
+            if own := self.part_settings(profile, item, source, base): row['parts'] = own
+            rows.append(row)
+        job = {'op': op}
+        if op not in ('add', 'boolean', 'assemble', 'mirror', 'repair') and len(rows) != 1: raise ValueError('Select one model for this tool')
+        if op in ('mirror', 'repair') and not rows: raise ValueError('Select a model first')
+        if op == 'cut':
+            keep, place = record(data.get('keep') or {}), record(data.get('place') or {})
+            job.update(axes=table(data.get('axes')), at=vector(data.get('at')), keep={k: keep.get(k) is True for k in ('upper', 'lower')}, as_parts=data.get('as_parts') is True,
+                       place={k: choice(place.get(k, 'keep'), ('keep', 'cut', 'flip')) for k in ('upper', 'lower')})
+            if groove := data.get('groove'):
+                record(groove)
+                job['groove'] = {k: number(groove.get(k), low, high, name) for k, low, high, name in (('depth', .5, 200, 'groove depth'), ('width', 1, 500, 'groove width'), ('flap', 30, 90, 'flap angle'), ('angle', 0, 30, 'groove angle'), ('gap', 0, 2, 'tolerance'), ('deep_gap', 0, 2, 'tolerance'))}
+            pins = record(data.get('connectors') or [], list)
+            if len(pins) > 60: raise ValueError('Use up to 60 connectors')
+            if pins and job.get('groove'): raise ValueError('Connectors only work with a flat cut')
+            job['connectors'] = [{'type': choice(record(p).get('type'), ('plug', 'dowel', 'snap')), 'style': choice(p.get('style'), ('prism', 'frustum')), 'shape': choice(p.get('shape'), ('circle', 'triangle', 'square', 'hexagon')), 'at': vector(p.get('at')),
+                                  'size': number(p.get('size'), .5, 200, 'connector size'), 'depth': number(p.get('depth'), .5, 200, 'connector depth'), 'angle': number(p.get('angle', 0), -360, 360, 'rotation'),
+                                  'gap': number(p.get('gap'), 0, 3, 'size tolerance'), 'deep_gap': number(p.get('deep_gap'), 0, 3, 'depth tolerance')} for p in pins]
+        elif op == 'boolean': job['mode'] = choice(data.get('mode'), ('union', 'difference', 'intersection'))
+        elif op == 'split': job['into'] = choice(data.get('into'), ('objects', 'parts'))
+        elif op == 'assemble': job['types'] = [choice(t, PART_TYPES) for t in record(data.get('types') or [], list)[:MAX_ITEMS]]
+        elif op == 'simplify': job['ratio'] = number(data.get('ratio'), .001, 1, 'detail')
+        elif op == 'mirror': job['axis'] = int(number(data.get('axis'), 0, 2, 'axis'))
+        elif op == 'parts':
+            known, job['parts'] = by_id[rows[0]['id']]['parts'], []
+            for part in record(data.get('parts'), list)[:1000]:
+                index = int(number(record(part).get('part'), 0, len(known) - 1, 'part'))
+                change = {'part': index}
+                if part.get('remove') is True: change['remove'] = True
+                if 'name' in part: change['name'] = title(part['name'], known[index].get('name') or 'Part')
+                if 'subtype' in part: change['subtype'] = choice(part['subtype'], PART_TYPES)
+                if 'color' in part: change['color'] = color(part['color']) if part['color'] else 0
+                if 'move' in part: change['move'] = vector(part['move'])
+                if 'matrix' in part: change['matrix'] = self.turn(part['matrix'])
+                if not change.get('color', 1) and change.get('subtype', known[index]['subtype']) == 'normal_part': raise ValueError('Choose a color')
+                job['parts'].append(change)
+        elif op == 'add':
+            if len(rows) > 1: raise ValueError('Select one model for this tool')
+            job.update(shape=self.shape(data.get('shape'), number), name=title(data.get('name'), 'Shape'), at=vector(data.get('at')), color=color(data['color']) if data.get('color') else 0)
+            if rows:
+                job.update(subtype=choice(data.get('subtype'), PART_TYPES), axes=table(data.get('axes')), sink=number(data.get('sink', 0), -500, 500, 'depth'), follow=data.get('follow') is True)
+                if data.get('settings'): job['settings'] = self.joined(self.checked(profile, 'process', data['settings'], base, own=job['subtype']))
+            elif not job['color']: raise ValueError('Choose a color')
+        elif op not in ('join', 'repair'): raise ValueError('Unknown modelling tool')
+        keep = {f for f in record(data.get('keep_files') or [], list) if isinstance(f, str)}
+        with self.lock:
+            folder = self.folder(key)
+            if shutil.disk_usage(self.root).free < 1024 ** 3: raise ValueError('Not enough server storage')
+            if (self.edit_state(folder) or {}).get('state') in ('queued', 'running'): raise ValueError('The last change is still being made')
+            project, drop = self.read(folder / 'project.json'), []
+            used = {model['objects'][0]['source'], *(by_id[r['id']]['source'] for r in rows)}
+            made = [s for n, s in enumerate(project['sources']) if s.get('made') and not s.get('gone') and n not in used]
+            file = '%d.made' % project['next']
+            # Other tabs and devices may have this project open. What each of them needed at its last change, and what that made, stays too.
+            tab, now = data.get('tab'), time.time()
+            tabs = {t: row for t, row in (project.get('tabs') or {}).items() if row[0] > now - 3 * 86400}
+            if isinstance(tab, str) and re.fullmatch('[0-9a-f]{16}', tab): tabs[tab] = [now, sorted({*keep, file})[:400]]
+            project['tabs'] = dict(sorted(tabs.items(), key=lambda t: -t[1][0])[:6])
+            for _, files in project['tabs'].values(): keep.update(files)
+            if len(made) >= MAX_MADE:
+                drop = [s['file'] for s in made if s['file'] not in keep]
+                for s in made:
+                    if s['file'] in drop: s['gone'] = True
+            project['next'] += 1
+            project['edits'] = project.get('edits', 0) + 1
+            project['sources'].append({'file': file, 'name': 'Edited model', 'made': True})
+            self.write(folder / 'project.json', project)
+            self.write(folder / 'edit.json', {**job, 'seq': project['edits'], 'kind': 'edit', 'objects': rows, 'file': file, 'source': len(project['sources']) - 1, 'sources': project['sources'], 'drop': drop})
+        return self.state(key)
+
+    def cancel_edit(self, key):
+        with self.lock:
+            folder = self.folder(key)
+            job = self.read(folder / 'edit.json')
+            if job: self.write(folder / 'edit.json', {**job, 'cancel': True})
+        return self.state(key)
+
+    @staticmethod
+    def shape(spec, number):
+        """A new shape, checked. Text and drawings end up in OpenSCAD, so nothing else gets through."""
+        kind = spec.get('kind') if isinstance(spec, dict) else None
+        if not isinstance(kind, str) or kind not in SHAPES: raise ValueError('Choose a shape')
+        names = {'x': 'width', 'y': 'depth', 'z': 'height', 'd': 'diameter', 'tube': 'thickness', 'size': 'text size', 'width': 'width', 'depth': 'depth'}
+        row = {'kind': kind, **{k: number(spec.get(k), .1, 1000, names[k]) for k in SHAPES[kind]}}
+        if kind == 'cone': row['top'] = number(spec.get('top', 0), 0, 1000, 'top diameter')
+        if kind == 'prism': row['sides'] = int(number(spec.get('sides'), 3, 64, 'number of sides'))
+        if kind == 'text':
+            text, font = spec.get('text'), spec.get('font') or ''
+            if not isinstance(text, str) or not text.strip() or len(text) > 300 or any(ord(c) < 32 and c != '\n' or 0xD800 <= ord(c) < 0xE000 for c in text): raise ValueError('Enter the text, up to 300 characters')
+            if not isinstance(font, str) or len(font) > 120 or not re.fullmatch(r"[\w .,:=+&'()\-]*", font): raise ValueError('Invalid font')
+            if spec.get('align', 'center') not in ('left', 'center', 'right'): raise ValueError('Invalid text alignment')
+            row.update(text=text, font=font, align=spec.get('align', 'center'), spacing=number(spec.get('spacing', 1), .5, 3, 'letter spacing'), leading=number(spec.get('leading', 1), .5, 3, 'line spacing'),
+                       bold=number(spec.get('bold', 0), -2, 5, 'boldness'), slant=number(spec.get('slant', 0), -45, 45, 'slant'))
+        if kind == 'svg':
+            svg = spec.get('svg')
+            if not isinstance(svg, str) or '<svg' not in svg or len(svg) > 1_000_000: raise ValueError('Choose an SVG file up to 1 MB')
+            svg = re.sub(r'<!DOCTYPE[^>\[]*>|[\ud800-\udfff]', '', svg)
+            if re.search(r'<!DOCTYPE|<!ENTITY|<image\b', svg, re.I): raise ValueError('This SVG has parts that cannot be used, such as an embedded picture')
+            row['svg'] = svg
+        return row
+
+    @staticmethod
+    def joined(settings): return {k: ','.join(v) if isinstance(v, list) else v for k, v in settings.items()}
+
+    def part_settings(self, profile, item, source, base):
+        """Print settings that parts of an object have of their own: {part: settings}."""
+        value, result = item.get('parts') or {}, {}
+        if not isinstance(value, dict): raise ValueError('Invalid part settings')
+        for index, settings in value.items():
+            if not index.isdecimal() or int(index) >= len(source['parts']): raise ValueError('This model changed. Reload the page and try again.')
+            kind = source['parts'][int(index)]['subtype']
+            if kind in ('normal_part', 'modifier_part'): result[index] = self.joined(self.checked(profile, 'process', settings, base, own=kind))
+        return result
 
     def file_notes(self, path):
         """Parts of a 3MF that saving from here cannot keep, in words."""
@@ -412,6 +570,7 @@ class Slicer:
             own = self.checked(profile, 'process', item.get('settings'), base, own=True)
             row = {'id': source['id'], 'plate': item['sheet'], 'matrix': matrix, 'x': round(item['x'], 4), 'y': round(item['y'], 4), 'settings': {k: ','.join(v) if isinstance(v, list) else v for k, v in own.items()}, 'own': item.get('settings') or {}}
             if swaps: row['colors'] = swaps
+            if parts := self.part_settings(profile, item, source, base): row['parts'] = parts
             if item.get('paint') is not None: self.paint(key, item['paint']); row['paint'] = item['paint']
             objects.append(row)
         sheets = []
@@ -632,6 +791,7 @@ class Slicer:
             swaps = item.get('colors') or {}
             if not isinstance(swaps, dict) or not all(k.isdecimal() and type(v) is int and 1 <= v <= LAST_COLOR for k, v in swaps.items()): raise ValueError('Invalid object colours')
             if swaps: row['colors'] = swaps
+            if parts := self.part_settings(profile, item, source, base): row['parts'] = parts
             if item.get('paint') is not None: row['paint'] = item['paint']
             objects.append(row)
         if not objects: raise ValueError('Choose at least one object to slice')
@@ -641,6 +801,7 @@ class Slicer:
             painted = self.paint(key, item['paint'])['palette'] if 'paint' in item else None
             for part in by_id[item['id']]['parts']:
                 if part['subtype'] == 'normal_part': needed |= {item.get('colors', {}).get(str(c), c) for c in (part['color'], *(painted if painted is not None else (g[0] for g in part['groups'])))}
+                elif part['subtype'] == 'modifier_part' and part['color']: needed.add(item.get('colors', {}).get(str(part['color']), part['color']))
         available = {s['id']: s for s in slots}
         colors, chosen = data.get('colors') or {}, data.get('filaments') or {}
         if not isinstance(colors, dict) or not isinstance(chosen, dict): raise ValueError('Choose a filament for each colour')
@@ -694,7 +855,7 @@ class Slicer:
         schema, machine, result = self.schema(), self.raw(profile)['machine'], {}
         for key, value in values.items():
             option = schema['options'].get(key) if key in schema['keys'][group] else None
-            if option is None or own and not option.get('object'): raise ValueError('Unknown print setting: ' + str(key)[:60])
+            if option is None or own and not option.get('object') or own in PART_TYPES and not (option.get('part') or own == 'modifier_part' and key == 'layer_height'): raise ValueError('Unknown print setting: ' + str(key)[:60])
             text = self.setting(option, value, CAPS.get(profile, {}).get(LIMITED.get(key)))
             now = preset.get(key)
             if isinstance(now, list): text = [text] * max(1, len(now))

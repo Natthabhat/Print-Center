@@ -14,7 +14,7 @@ MAX_FACES = 12_000_000
 MAX_XML = 2 * 1024 ** 3
 MARKS = ('paint_supports', 'paint_seam', 'paint_fuzzy_skin')
 SIDECAR = 'Metadata/print_center.json'
-SUBTYPES = ('normal_part', 'negative_part', 'support_enforcer', 'support_blocker')
+SUBTYPES = ('normal_part', 'negative_part', 'modifier_part', 'support_enforcer', 'support_blocker')
 HEX = re.compile(r'#?([0-9A-Fa-f]{6})(?:[0-9A-Fa-f]{2})?')
 
 
@@ -385,7 +385,7 @@ def read_3mf(path, keep=False):
                     first, last = block['first'], min(block['last'], len(f) - 1)
                     if last < first: continue
                     subtype = block.get('subtype', 'normal_part')
-                    if subtype not in SUBTYPES and not keep: continue  # settings modifiers do not apply to the new profile
+                    if subtype not in SUBTYPES and not keep: continue
                     extruder = int(block.get('extruder') or 0) or int(meta.get('extruder') or 0)
                     faces = f[first:last + 1]
                     paint = {i - first: c for i, c in raw['paint'].items() if first <= i <= last}
@@ -405,10 +405,11 @@ def read_3mf(path, keep=False):
                     if not len(faces): continue
                     if mirrored and not paint and not marks: faces = faces[:, ::-1]
                     used, compact = np.unique(faces, return_inverse=True)
+                    if subtype == 'modifier_part': color = int(block.get('extruder') or 0)  # 0: it does not change the colour
                     row = {'name': (block.get('name') or raw['name'] or obj['name'])[:80], 'color': color, 'subtype': subtype,
                            'v': v[used], 'f': compact.reshape(-1, 3).astype(np.uint32), 'paint': paint}
-                    if keep: row.update(marks=marks, mirrored=mirrored and bool(paint or marks), extruder=extruder,
-                                        meta={k: v for k, v in part.items() if k and v is not None and k not in ('name', 'extruder', 'subtype', 'matrix', 'first', 'last', 'module') and not k.startswith('source_')})
+                    if keep: row.update(marks=marks, mirrored=mirrored and bool(paint or marks), extruder=extruder)
+                    row.update(meta={k: v for k, v in part.items() if k and v is not None and k not in ('name', 'extruder', 'subtype', 'matrix', 'first', 'last', 'module') and not k.startswith('source_')})
                     obj['parts' if subtype in SUBTYPES else 'extra'].append(row)
             if any(p['subtype'] == 'normal_part' for p in obj['parts']): objects.append(obj)
         if not objects:
@@ -450,6 +451,9 @@ def number_colors(sources):
         colors.append({'id': len(colors) + 1, 'hex': hex_value, 'name': name})
         return len(colors)
     for source, (items, palette, known) in enumerate(sources):
+        if palette is None:  # made by an edit: its parts have project colours already
+            objects += [{**obj, 'source': source} for obj in items]
+            continue
         parts = [p for o in items for p in o['parts'] if p['subtype'] == 'normal_part']
         states = {}
         if known:
@@ -458,6 +462,7 @@ def number_colors(sources):
                 keys.add(part['color'] or 1)
                 solid = {c[1] for c in part['paint'].values() if isinstance(c, tuple)}
                 keys |= solid or paint_states(part['paint'])
+            keys |= {p['color'] for o in items for p in o['parts'] if p['subtype'] == 'modifier_part' and p['color']}
             for key in sorted(keys): states[key] = add(palette.get(key), 'Filament %d' % key if key < 1000 else 'Colour %d' % (key - 999))
             for part in parts: part['color'] = states[part['color'] or 1]
         elif len(parts) + len(colors) <= 16:
@@ -467,7 +472,7 @@ def number_colors(sources):
             for part in parts: part['color'] = shared
         for obj in items:
             for part in obj['parts']:
-                if part['subtype'] != 'normal_part': part['color'], part['paint'] = 0, {}
+                if part['subtype'] != 'normal_part': part['color'], part['paint'] = states.get(part['color'], 0) if part['subtype'] == 'modifier_part' else 0, {}
                 elif part['paint']:
                     solid = {i: c for i, c in part['paint'].items() if isinstance(c, tuple)}
                     part['paint'] = {i: encode_paint(states[c[1]]) for i, c in solid.items()} if solid else remap_paint(part['paint'], states)
@@ -539,6 +544,20 @@ def write_mesh(out, number, v, f, paint, marks=None):
     out.write(b'</triangles></mesh></object>')
 
 
+def height_ranges(parts, low, high):
+    """Layer heights that modifiers set for their part of the height: [(from, to, layer height)]. Where they meet, the last one counts."""
+    rows = []
+    for part, v in parts:
+        value = part.get('settings', {}).get('layer_height') if part['subtype'] == 'modifier_part' else None
+        if not value: continue
+        a, b = max(0.0, float(v[:, 2].min() - low)), min(float(high - low), float(v[:, 2].max() - low))
+        if b - a < .01: continue
+        kept = []
+        for c, d, height in rows: kept += [(x, y, height) for x, y in ((c, min(d, a)), (max(c, b), d)) if y - x > .01]
+        rows = [*kept, (a, b, '%g' % float(value))]
+    return sorted(rows)
+
+
 def write_3mf(path, objects, slots):
     """Write [{'name', 'parts', 'matrix': 3x3, 'places': [[x, y]], 'settings': {}}] with every colour renumbered to its printer slot (1-based).
 
@@ -547,7 +566,7 @@ def write_3mf(path, objects, slots):
     A place is where the middle of the object's outline goes on the plate; its lowest point always sits on it.
     """
     from xml.sax.saxutils import quoteattr
-    config, build, number = [], [], 0
+    config, build, number, heights = [], [], 0, []
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
         archive.writestr('[Content_Types].xml', TYPES)
         archive.writestr('_rels/.rels', RELS)
@@ -562,15 +581,19 @@ def write_3mf(path, objects, slots):
                 low, high = solid.min(0), solid.max(0)
                 shift = np.array([(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]])
                 main = own.get(next(p['color'] for p in obj['parts'] if p['subtype'] == 'normal_part'), 1)
+                heights.append(height_ranges(turned, low[2], high[2]))
                 components, rows = [], []
                 for part, v in turned:
                     number += 1
                     slot = own.get(part['color'], main)
+                    # A modifier without a colour of its own must not recolour what it covers.
+                    extruder = '' if part['subtype'] == 'modifier_part' and part['color'] not in own else '<metadata key="extruder" value="%d"/>' % slot
+                    extruder += ''.join('<metadata key=%s value=%s/>' % (quoteattr(k), quoteattr(str(v))) for k, v in part.get('settings', {}).items())
                     paint = part['paint'] if part.get('slotted') else remap_paint(part['paint'], own)
                     write_mesh(out, number, v - shift, part['f'], paint)
                     components.append('<component objectid="%d"/>' % number)
-                    rows.append('<part id="%d" subtype="%s"><metadata key="name" value=%s/><metadata key="extruder" value="%d"/></part>' % (
-                        number, part['subtype'], quoteattr(part['name']), slot))
+                    rows.append('<part id="%d" subtype="%s"><metadata key="name" value=%s/>%s</part>' % (
+                        number, part['subtype'], quoteattr(part['name']), extruder))
                 number += 1
                 out.write(('<object id="%d" type="model"><components>%s</components></object>' % (number, ''.join(components))).encode())
                 extra = ''.join('<metadata key=%s value=%s/>' % (quoteattr(k), quoteattr(str(v))) for k, v in obj['settings'].items())
@@ -580,6 +603,10 @@ def write_3mf(path, objects, slots):
                     build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f 0" printable="1"/>' % (number, x, y))
             out.write(('</resources><build>%s</build></model>' % ''.join(build)).encode())
         archive.writestr('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?><config>%s</config>' % ''.join(config))
+        if any(heights):
+            row = '<range min_z="%.4f" max_z="%.4f"><option opt_key="extruder">0</option><option opt_key="layer_height">%s</option></range>'
+            archive.writestr('Metadata/layer_config_ranges.xml', '<?xml version="1.0" encoding="utf-8"?>\n<objects>%s</objects>' % ''.join(
+                '<object id="%d">%s</object>' % (n, ''.join(row % r for r in rows)) for n, rows in enumerate(heights, 1) if rows))
 
 
 # ---- saving a project --------------------------------------------------------------------------

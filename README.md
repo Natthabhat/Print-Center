@@ -13,6 +13,7 @@ It runs on an Ubuntu server that can reach your printers over the local network.
 - **Manage print jobs:** browse files in grid or detail view, upload sliced files, inspect previews and estimates, and start prints.
 - **Slice models:** keep one 3MF for all printers, or a separate one for each, in the Model library and open it in the slicer for the printer you choose. You can also open 3MF, STL, OBJ or STEP files from your own device, map their colors to the spools loaded in a Qidi Q2, Snapmaker U1 or Bambu Lab X2D, arrange them on one or more 3D plates, change OrcaSlicer's process and filament settings, save print profiles and pick a default, use the print profile stored in a 3MF, preview the layers, then check the spools and print options in one window and send or print. A 3MF opened from the Model library can be edited and saved back over the library file, with its plates, names, painting and settings; the version before is kept on the server as `<file id>.previous`.
 - **Color models:** pick a spool for each object, or paint colors on the model with a circle, sphere, triangle, height range, fill or gap fill tool. The area under the cursor lights up before you paint it. Painting uses OrcaSlicer's own format, so it is sliced as multi-color. **Auto place** turns each model so its best side is down, and **Auto arrange** spaces the models out; both are beside the plate, next to buttons that remove, lock or move the plate to the front, and **plate settings** for its own plate type, print sequence, spiral vase and first layer filament order.
+- **Edit models:** cut a model in two with plugs, dowels, snaps or a dovetail; combine models with union, difference and intersection; add shapes, Thai or Latin text and SVG drawings; and give part of a model its own settings with modifiers, negative parts and support blockers or enforcers. You can also measure, mirror, split, join, simplify and repair models. Painted colors stay on the edited models.
 - **Make models to size:** add OpenSCAD files with customizer settings (the format MakerWorld uses) under **Tools**, change them in a form with a live 3D view, then open the result in the slicer.
 - **Choose filament:** configure a supported Qidi multimaterial box and map a print's colors to loaded slots.
 - **Review activity:** see printer statistics, print history, and console logs.
@@ -201,6 +202,12 @@ Install the Python dependencies, then run:
 ```sh
 python3 -m unittest discover -q
 node --check app.js
+```
+
+The modelling tests need the slicer container's libraries and are skipped elsewhere. Run them with:
+
+```bash
+docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro" -w /src --entrypoint python3 print-center-slicer:local -m unittest test_solids
 ```
 
 Node.js is only needed for the JavaScript syntax check. Tests use mocks and do not intentionally move, heat, or start a physical printer.
