@@ -125,7 +125,10 @@ const el=(tag,props={},...children)=>{const node=Object.assign(document.createEl
 const dot=color=>{const d=el('span',{className:'sldot'});d.style.background=color||NEUTRAL;return d};
 const rgb=hex=>{const m=/^#([0-9a-f]{6})/i.exec(hex||'')||/^#(.{6})/.exec(NEUTRAL);return [0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)/255)};
 const badge=(label,color)=>{const b=el('span',{className:'slbadge',textContent:label}),[r,g,bl]=rgb(color);b.style.background=color||'transparent';b.style.color=!color?'inherit':r*.3+g*.59+bl*.11>.55?'#111':'#fff';return b};
-const distance=(a,b)=>{const x=rgb(a),y=rgb(b);return 2*(x[0]-y[0])**2+4*(x[1]-y[1])**2+3*(x[2]-y[2])**2};
+/** Lightness and the two colour axes of CIELAB. */
+function lab(hex){const [r,g,b]=rgb(hex).map(v=>v>.04045?((v+.055)/1.055)**2.4:v/12.92),f=v=>v>.008856?Math.cbrt(v):7.787*v+16/116,x=f((.4124*r+.3576*g+.1805*b)/.9505),y=f(.2126*r+.7152*g+.0722*b),z=f((.0193*r+.1192*g+.9505*b)/1.089);return[116*y-16,500*(x-y),200*(y-z)]}
+/** How different two colours look. Vivid against grey counts most, so a green part takes a blue spool before a white one. */
+function distance(a,b){const x=lab(a),y=lab(b),c=Math.hypot(x[1],x[2])-Math.hypot(y[1],y[2]),hue=Math.max(0,(x[1]-y[1])**2+(x[2]-y[2])**2-c*c);return(x[0]-y[0])**2+2*c*c+.3*hue}
 const identity=()=>[[1,0,0],[0,1,0],[0,0,1]];
 const multiply=(a,b)=>a.map(r=>[0,1,2].map(c=>r[0]*b[0][c]+r[1]*b[1][c]+r[2]*b[2][c]));
 // Rotation for row vectors (v × m), counter-clockwise around a unit axis.
@@ -354,11 +357,22 @@ function problems(){
 }
 
 // ---- after a model or the printer's data arrives ----
+/** Give each colour its closest spool. Different colours get different spools while there are enough, so a model keeps its pattern. */
+function spreadColors(list,pool,kept=[]){
+ const near=(c,s)=>distance(c.hex,s.color),free=new Set(pool),done=kept.filter(c=>c.hex&&slotOf(ui.colors[c.id])),left=new Set(list);for(const c of done)free.delete(slotOf(ui.colors[c.id]));
+ const give=(c,s)=>{ui.colors[c.id]=s.id;free.delete(s);left.delete(c);done.push(c)};
+ while(left.size){
+  let best=null;for(const c of left){const twin=done.find(d=>distance(d.hex,c.hex)<25&&pool.includes(slotOf(ui.colors[d.id])));if(twin){best=[c,slotOf(ui.colors[twin.id])];break}for(const s of free.size?free:pool)if(!best||near(c,s)<near(...best))best=[c,s]}
+  give(...best)}
+}
 function autoMap(){
  const loaded=options.slots.filter(s=>s.loaded&&!s.external),pool=loaded.length?loaded:options.slots.filter(s=>s.loaded);if(!pool.length)return;
- allColors().forEach((c,i)=>{const now=slotOf(ui.colors[c.id]);if(now?.loaded)return;
-  if(c.hex)ui.colors[c.id]=[...pool].sort((a,b)=>distance(c.hex,a.color)-distance(c.hex,b.color))[0].id;
-  else ui.colors[c.id]=(/^Filament \d+$/.test(c.name)?pool[i%pool.length]:pool[0]).id});
+ // The external spool was only a stand-in while the box reported nothing.
+ if(loaded.length&&ui.standIn){for(const c of allColors())if(slotOf(ui.colors[c.id])?.external)delete ui.colors[c.id];delete ui.standIn}
+ const all=allColors(),open=all.filter(c=>!slotOf(ui.colors[c.id])?.loaded);
+ if(open.length&&!loaded.length)ui.standIn=true;
+ for(const c of open)if(!c.hex)ui.colors[c.id]=(/^Filament \d+$/.test(c.name)?pool[all.indexOf(c)%pool.length]:pool[0]).id;
+ const here=new Set(usedColors());spreadColors(open.filter(c=>c.hex),pool,all.filter(c=>!open.includes(c)&&here.has(c)));
  for(const s of options.slots)if(!options.filaments.some(f=>f.id===ui.filaments[s.id]&&(!s.material||f.type.toUpperCase()===s.material.toUpperCase()))){ui.filaments[s.id]=s.preset;delete ui.filamentSettings[s.id]}
 }
 function settle(){
@@ -493,7 +507,7 @@ function openMenu(n,x,y){
  if(mode==='layers'||!ready()||n===TOWER)return;const menu=$id('slMenu'),row=(t,f)=>{const b=el('button',{type:'button',textContent:t});b.setAttribute('role','menuitem');b.onclick=()=>{closeMenu();f()};return b};
  if(n==null)menu.replaceChildren(row('Add model…',()=>$id('slAdd').click()),row('Arrange all',arrange),row('Select all',()=>{selected=new Set(itemsOn().map(i=>i.n));render()}));
  else{if(!selected.has(n)){selected=new Set([n]);render()}const colors=el('div',{className:'slmenucolors'},el('span',{textContent:'Color'}));for(const s of options.slots.filter(s=>s.loaded)){const b=el('button',{type:'button',title:spoolNote(s)},badge(s.label,s.color));b.setAttribute('role','menuitem');b.setAttribute('aria-label','Print in '+s.label);b.onclick=()=>{closeMenu();recolor(chosen(),s)};colors.append(b)}
-  menu.replaceChildren(colors,row('Paint colors…',()=>setTool('paint')),row('Clone',()=>cloneItems(1)),row('Centre on plate',()=>{const c=bedCentre();for(const i of chosen())[i.x,i.y]=c;commit()}),row('Lay on face…',()=>setTool('lay')),row('Settings for this object',()=>setScope('objects')),...Array.from({length:ui.sheets},(_,i)=>i+1).filter(p=>p!==ui.at).map(p=>row('Move to plate '+p,()=>moveToSheet(p))),row('Move to a new plate',()=>moveToSheet(ui.sheets+1)),row('Reset rotation and scale',()=>{for(const i of chosen()){i.turn=identity();i.scale=[1,1,1]}commit()}),row('Delete',removeSelected))}
+  menu.replaceChildren(colors,row('Paint colors…',()=>setTool('paint')),...chosen().some(recolored)?[row('Restore original colors',()=>originalColors(chosen()))]:[],row('Clone',()=>cloneItems(1)),row('Centre on plate',()=>{const c=bedCentre();for(const i of chosen())[i.x,i.y]=c;commit()}),row('Lay on face…',()=>setTool('lay')),row('Settings for this object',()=>setScope('objects')),...Array.from({length:ui.sheets},(_,i)=>i+1).filter(p=>p!==ui.at).map(p=>row('Move to plate '+p,()=>moveToSheet(p))),row('Move to a new plate',()=>moveToSheet(ui.sheets+1)),row('Reset rotation and scale',()=>{for(const i of chosen()){i.turn=identity();i.scale=[1,1,1]}commit()}),row('Delete',removeSelected))}
  menu.hidden=false;menu.style.left=Math.min(x,innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(y,innerHeight-menu.offsetHeight-8)+'px';
 }
 // ---- printer picker ----
@@ -620,10 +634,10 @@ function renderSheets(){
  const now=tabs.children[ui.at-1];if(many&&now)tabs.scrollLeft=now.offsetLeft-tabs.clientWidth/2+now.offsetWidth/2;
 }
 /** The loaded spools as buttons, with the one this model colour prints from marked. */
-/** Dropdown rows for one model colour. The external spool cannot be mixed with the box, so it takes every colour. */
-function spoolRows(c,colors,after=()=>{}){
+/** Dropdown rows for one model colour. */
+function spoolRows(c,after=()=>{}){
  return options.slots.filter(s=>s.loaded).map(s=>({spool:s,on:ui.colors[c.id]===s.id,note:s.external?'External spool':options.filaments.find(f=>f.id===(ui.filaments[s.id]??s.preset))?.name||spoolNote(s),pick:()=>{
-  ui.colors[c.id]=s.id;if(s.external||slotOf(ui.colors[colors.find(x=>x!==c)?.id])?.external)for(const x of colors)if(!!slotOf(ui.colors[x.id])?.external!==!!s.external)ui.colors[x.id]=s.id;commit();after()}}));
+  ui.colors[c.id]=s.id;oneSource(s);commit();after()}}));
 }
 function renderFilaments(){
  const used=ok_()?usedSlots():[];
@@ -686,9 +700,20 @@ function recolor(items,slot,from=null){
 }
 /** The external spool and the box cannot feed the same print: move the plate's other colours to the source just picked. */
 function oneSource(slot){
- const other=usedColors().filter(c=>{const s=slotOf(ui.colors[c.id]);return s&&!!s.external!==!!slot.external});if(!other.length)return;const pool=options.slots.filter(s=>s.loaded&&!s.external),free=pool.filter(s=>s!==slot),moved=new Set();
- for(const c of other){const from=slotOf(ui.colors[c.id]),to=slot.external||!pool.length?slot:[...free.length?free:pool].sort((a,b)=>distance(from.color,a.color)-distance(from.color,b.color))[0];ui.colors[c.id]=to.id;moved.add(to.label)}
- toast('The external spool cannot be combined with the box, so the rest of this plate now prints from '+[...moved].join(' and ')+'.');
+ delete ui.standIn;const used=usedColors(),other=used.filter(c=>{const s=slotOf(ui.colors[c.id]);return s&&!!s.external!==!!slot.external});if(!other.length)return;
+ if(slot.external){for(const c of other)ui.colors[c.id]=slot.id;toast('The external spool cannot be combined with the box, so this whole plate now prints in one color.');return}
+ const pool=options.slots.filter(s=>s.loaded&&!s.external);for(const c of other)delete ui.colors[c.id];
+ for(const c of other)if(!c.hex)ui.colors[c.id]=slot.id;spreadColors(other.filter(c=>c.hex),pool,used.filter(c=>!other.includes(c)).map(c=>({...c,hex:c.hex||slotOf(ui.colors[c.id]).color||NEUTRAL})));
+ toast('The external spool cannot be combined with the box, so the rest of this plate now prints from '+[...new Set(other.map(c=>slotOf(ui.colors[c.id]).label))].join(' and ')+'.');
+}
+/** The colours an object has in its file, and whether the page shows something else. */
+const fileColors=item=>{const o=objectOf(item);return o?[...new Set([...solids(o).map(p=>p.color),...solids(o).flatMap(p=>p.groups.map(g=>g[0]))])]:[]};
+const recolored=item=>{const ids=fileColors(item),slots=ids.map(id=>ui.colors[id]);return!!(item.paint||item.as)||new Set(slots).size<Math.min(ids.length,options.slots.filter(s=>s.loaded&&!s.external).length)};
+/** Back to the colours in the file: no painting, no swaps, and each colour on its own spool again. */
+function originalColors(items){
+ if(busyJob)return toast('Wait until slicing is done.');const box=options.slots.some(s=>s.loaded&&!s.external);
+ for(const i of items){delete i.paint;delete i.as;if(recolored(i))for(const id of fileColors(i))delete ui.colors[id]}
+ autoMap();const first=items.flatMap(fileColors).map(id=>slotOf(ui.colors[id])).find(s=>s&&!s.external===box);if(first)oneSource(first);commit();
 }
 /** Spools to paint with. The external spool is alone in a print, so it only counts when there is no box. */
 const paintSpools=()=>{const loaded=options.slots.filter(s=>s.loaded),box=loaded.filter(s=>!s.external);return box.length?box:loaded};
@@ -819,16 +844,17 @@ function usePainting(item,rows){
 function clearPainting(){const item=chosen()[0];if(!session||session.opening||!item||busyJob)return;const rows=session.rows.map(r=>({s:new Uint8Array(r.s.length),t:new Map()}));rows.forEach((r,i)=>session.skin.update(i,r));usePainting(item,rows);commit()}
 function drawPaintPanel(box){
  const item=chosen()[0];if(item&&!stroke)openSession(item);const loaded=paintSpools(),waitingFor=!session||!!session.opening;box.classList.add('slpaint');
- const key='paint'+JSON.stringify([loaded.map(s=>[s.id,s.label,s.color]),brush.slot,brush.kind,brush.erase,!item,waitingFor,!!item?.paint||!!session?.mesh?.painted]);if(box.dataset.key===key)return;box.dataset.key=key;
+ const key='paint'+JSON.stringify([loaded.map(s=>[s.id,s.label,s.color]),brush.slot,brush.kind,brush.erase,!item,waitingFor,!!item?.paint||!!session?.mesh?.painted,!!item&&recolored(item)]);if(box.dataset.key===key)return;box.dataset.key=key;
  if(!item){box.replaceChildren(el('p',{textContent:'Click the model you want to paint.'}));return}
  const pressed=(b,on)=>{b.setAttribute('aria-pressed',String(on));return b},spoolsRow=el('div',{className:'spools'});spoolsRow.setAttribute('role','group');spoolsRow.setAttribute('aria-label','Paint with');
  for(const s of loaded){const b=pressed(el('button',{type:'button',title:spoolNote(s)},badge(s.label,s.color)),!brush.erase&&brush.slot===s.id);b.setAttribute('aria-label','Paint with '+s.label);b.onclick=()=>pickSpool(s);spoolsRow.append(b)}
  const choose=(values,now,pick,label)=>{const seg=el('div',{className:'slseg'});seg.setAttribute('role','group');seg.setAttribute('aria-label',label);for(const [value,text,tip] of values){const b=pressed(el('button',{type:'button',textContent:text,title:tip}),now===value);b.onclick=()=>{pick(value);render()};seg.append(b)}return seg};
  const slider=(label,min,max,step,name,unitText)=>{const i=el('input',{type:'range',min,max,step,value:brush[name]}),o=el('output',{textContent:brush[name]+unitText});i.setAttribute('aria-label',label);i.oninput=()=>{brush[name]=+i.value;o.textContent=brush[name]+unitText};return el('div',{className:'line'},el('span',{textContent:label}),i,o)};
- const clear=el('button',{type:'button',textContent:'Clear painting',disabled:waitingFor||!(item.paint?session?.mesh&&!(session.rows||[]).every(r=>!r.t.size&&!r.s.some(Boolean)):session?.mesh?.painted)});clear.onclick=clearPainting;
+ const clear=el('button',{type:'button',textContent:'Clear painting',title:'Remove all painted colors, also those from the file',disabled:waitingFor||!(item.paint?session?.mesh&&!(session.rows||[]).every(r=>!r.t.size&&!r.s.some(Boolean)):session?.mesh?.painted)});clear.onclick=clearPainting;
+ const original=el('button',{type:'button',textContent:'Original colors',title:'Bring back the colors this model has in its file',disabled:waitingFor||!recolored(item)});original.onclick=()=>originalColors([item]);
  box.replaceChildren(spoolsRow,choose([[false,'Paint','Paint with the chosen spool'],[true,'Erase','Back to the object’s own color. Or hold Shift while painting']],brush.erase,v=>{brush.erase=v},'Mode'),
   choose([['brush','Brush','Paint freely'],['fill','Fill','Color a whole surface up to its edges'],['triangle','Triangle','Color one triangle of the model']],brush.kind,v=>{brush.kind=v},'Tool'),
-  ...brush.kind==='brush'?[slider('Size',1,40,.5,'size',' mm')]:brush.kind==='fill'?[slider('Edge',1,180,1,'angle','°')]:[],el('div',{className:'line'},clear),
+  ...brush.kind==='brush'?[slider('Size',1,40,.5,'size',' mm')]:brush.kind==='fill'?[slider('Edge',1,180,1,'angle','°')]:[],el('div',{className:'line'},clear,original),
   el('p',{textContent:waitingFor?'Getting the model ready…':brush.kind==='fill'?'Fill stops where the surface bends more than this. 180° fills the whole part.':matchMedia('(pointer:coarse)').matches?'Paint with one finger. Turn the view from the empty space; use two fingers to zoom.':'Drag on the model to paint. Right-drag, or drag the empty space, to turn the view.'}));
 }
 
@@ -927,7 +953,7 @@ function spoolTile({key,hex,material,name,spool,disabled=false,onclick}){
 }
 function colorTile(c){
  const s=slotOf(ui.colors[c.id]),key='send:'+c.id;
- return spoolTile({key,hex:c.hex,material:s?.material||options.filaments.find(f=>f.id===(ui.filaments[s?.id]??s?.preset))?.type,name:c.name,spool:s,disabled:busyJob||!!job_.busy,onclick:tile=>openSpools(tile,key,'Spool for '+c.name,spoolRows(c,usedColors(),()=>focusTile('slPrintSlots',key)),'No spools are loaded.')});
+ return spoolTile({key,hex:c.hex,material:s?.material||options.filaments.find(f=>f.id===(ui.filaments[s?.id]??s?.preset))?.type,name:c.name,spool:s,disabled:busyJob||!!job_.busy,onclick:tile=>openSpools(tile,key,'Spool for '+c.name,spoolRows(c,()=>focusTile('slPrintSlots',key)),'No spools are loaded.')});
 }
 const focusTile=(id,key)=>[...$id(id).querySelectorAll('[data-spools]')].find(b=>b.dataset.spools===key)?.focus();
 function onOff(label,tip,value,set,disabled,refresh=renderSend){
@@ -1078,7 +1104,7 @@ function createViewer(canvas){
   const value={w:Math.max(0,high[0]-low[0]),d:Math.max(0,high[1]-low[1]),h:Math.max(0,high[2]-low[2]),mid,low:low[2],hull:[...side(points),...side([...points].reverse())]};if(feet.size>400)feet.clear();feet.set(key,value);return value}
  if(!gl){canvas.replaceWith(el('p',{className:'notice',id:'slCanvas',textContent:'This browser cannot show the 3D view (WebGL 2 is unavailable). Arrange and slicing still work.'}));return api}
  const program=(vs,fs)=>{const p=gl.createProgram();for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\nprecision highp int;\n'+src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(p,s)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const name=gl.getActiveUniform(p,i).name.replace('[0]','');u[name]=gl.getUniformLocation(p,name)}return{p,u}};
- const shade='vec3 light(vec3 c,vec3 n,vec3 eye){float d=max(dot(n,normalize(vec3(-.35,-.5,.8))),0.)*.62+max(dot(n,normalize(vec3(.8,.3,.35))),0.)*.24;float rim=pow(1.-abs(dot(n,eye)),3.)*.12;return c*(.34+d)+vec3(.045+rim);}';
+ const shade='vec3 light(vec3 c,vec3 n,vec3 eye){float d=max(dot(n,normalize(vec3(-.35,-.5,.8))),0.)*.62+max(dot(n,normalize(vec3(.8,.3,.35))),0.)*.24+max(-n.z,0.)*.42;float rim=pow(1.-abs(dot(n,eye)),3.)*.12;return c*(.34+d)+vec3(.045+rim);}';
  const solid=program('layout(location=0) in vec3 a;uniform mat4 mvp;uniform mat3 turn;uniform vec3 offset;out vec3 w;void main(){w=turn*a+offset;gl_Position=mvp*vec4(w,1.);}','in vec3 w;uniform vec3 color,eye;uniform vec4 tint;out vec4 o;'+shade+'void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w)));vec3 e=normalize(eye-w);if(dot(n,e)<0.)n=-n;o=vec4(mix(light(color,n,e),tint.rgb,tint.a),1.);}');
  // Painted models: one colour number per corner; 255 hides a face whose split pieces are drawn instead.
  const painted=program('layout(location=0) in vec3 a;layout(location=1) in float s;uniform mat4 mvp;uniform mat3 turn;uniform vec3 offset;uniform vec3 table[64];uniform vec3 own;out vec3 w;flat out vec3 c;void main(){int k=int(s+.5);w=turn*a+offset;c=k==0?own:table[k&63];gl_Position=k==255?vec4(2.,2.,2.,1.):mvp*vec4(w,1.);}','in vec3 w;flat in vec3 c;uniform vec3 eye;uniform vec4 tint;out vec4 o;'+shade+'void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w)));vec3 e=normalize(eye-w);if(dot(n,e)<0.)n=-n;o=vec4(mix(light(c,n,e),tint.rgb,tint.a),1.);}');
