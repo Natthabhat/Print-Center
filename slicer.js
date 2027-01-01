@@ -10,7 +10,7 @@ let built=false,active=false,view=null,epoch=0,project=null,model=null,options=n
 let tool='',selected=new Set(),scope='global',processForm=null,filamentForm=null,editingSlot=null,menuItem=null;
 let past=[],future=[],lastSnapshot='';
 
-const ICONS={star:'M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z',plus:'M12 5v14M5 12h14',add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',brush:'M20 4l-9.5 8.5M9 12.5l3 3c0 3-3 4.5-8 4.5 1.8-1 1.2-3 1.8-4.8A3 3 0 0 1 9 12.5z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',eraser:'M9 19l-5-5L14 4l6 6-9 9zM9 9l6 6M9 19h11',keyboard:'M3 6h18v12H3zM7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14h8',paint_circle:'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16z',paint_sphere:'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16zM4 12c2 3.5 14 3.5 16 0M8 8.5c.6-1 1.6-1.7 2.8-2',paint_triangle:'M4 4h16v16H4zM4 4l16 16M4 9l11 11M4 14l6 6',paint_height:'M4 5h16M4 9.7h16M4 14.4h16M4 19h16',paint_fill:'M4.5 12L12 4.500l7 7-7.500 7.500zM9 7.500L6.500 5M4.500 12h14M20.500 15.500c1.300 2 1.300 3.500 0 3.500s-1.300-1.500 0-3.500',paint_gap:'M4 4h16v16H4zM4 10l7 2 3-8M20 13l-9-1-2 8M10 9.500l3 1.500-3 2z'};
+const ICONS={star:'M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z',plus:'M12 5v14M5 12h14',add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',orient:'M13 2.5l8 6.5-8 6.5-8-6.5zM10.7 11.5l2.3-5 2.3 5M11.5 10h3M3 13.5v4h4M3.2 17.3l3.3-3.3M4 21h17',brush:'M20 4l-9.5 8.5M9 12.5l3 3c0 3-3 4.5-8 4.5 1.8-1 1.2-3 1.8-4.8A3 3 0 0 1 9 12.5z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',eraser:'M9 19l-5-5L14 4l6 6-9 9zM9 9l6 6M9 19h11',keyboard:'M3 6h18v12H3zM7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14h8',paint_circle:'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16z',paint_sphere:'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16zM4 12c2 3.5 14 3.5 16 0M8 8.5c.6-1 1.6-1.7 2.8-2',paint_triangle:'M4 4h16v16H4zM4 4l16 16M4 9l11 11M4 14l6 6',paint_height:'M4 5h16M4 9.7h16M4 14.4h16M4 19h16',paint_fill:'M4.5 12L12 4.500l7 7-7.500 7.500zM9 7.500L6.500 5M4.500 12h14M20.500 15.500c1.300 2 1.300 3.500 0 3.500s-1.300-1.500 0-3.500',paint_gap:'M4 4h16v16H4zM4 10l7 2 3-8M20 13l-9-1-2 8M10 9.500l3 1.500-3 2z'};
 const icon=name=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.setAttribute('class','slicon');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',ICONS[name]);s.append(p);return s};
 
 const css=`
@@ -96,7 +96,7 @@ const markup=`
    <div id="slProcessForm"></div></section>
  </aside>
  <div class="slstage" id="slStage"><canvas id="slCanvas" tabindex="0" aria-label="3D plate. Drag a model to move it, drag the background to turn the view, scroll or pinch to zoom."></canvas>
-  <div class="slfloat sltoolbar" id="slToolbar" role="toolbar" aria-label="Plate tools">${toolButton('slAdd','add','Add model')}${toolButton('slArrange','arrange','Arrange all (A)')}<hr>${toolButton('slMove','move','Move (M)')}${toolButton('slRotate','rotate','Rotate (R)')}${toolButton('slScale','scale','Scale (S)')}${toolButton('slLay','lay','Lay on face (F)')}${toolButton('slPaint','brush','Color painting (N)')}<hr>${toolButton('slClone','clone','Clone (Ctrl+D)')}${toolButton('slDelete','trash','Delete (Del)')}<hr>${toolButton('slUndo','undo','Undo (Ctrl+Z)')}${toolButton('slRedo','redo','Redo (Ctrl+Y)')}</div>
+  <div class="slfloat sltoolbar" id="slToolbar" role="toolbar" aria-label="Plate tools">${toolButton('slAdd','add','Add model')}${toolButton('slOrient','orient','Auto place, best side down (Q)')}${toolButton('slArrange','arrange','Auto arrange (A)')}<hr>${toolButton('slMove','move','Move (M)')}${toolButton('slRotate','rotate','Rotate (R)')}${toolButton('slScale','scale','Scale (S)')}${toolButton('slLay','lay','Lay on face (F)')}${toolButton('slPaint','brush','Color painting (N)')}<hr>${toolButton('slClone','clone','Clone (Ctrl+D)')}${toolButton('slDelete','trash','Delete (Del)')}<hr>${toolButton('slUndo','undo','Undo (Ctrl+Z)')}${toolButton('slRedo','redo','Redo (Ctrl+Y)')}</div>
   <div class="slfloat slgizmo" id="slGizmo" hidden></div>
   <div class="slalerts" id="slAlerts" role="status"></div>
   <div class="sldrop" id="slDrop"><div class="slstart"><button type="button" class="primary" id="slChoose">Upload from this device</button><button type="button" id="slBrowse">Open from Model library</button></div><p>You can also drop files here. 3MF, STL, OBJ and STEP, up to 200 MB. Colours painted in OrcaSlicer, Bambu Studio or PrusaSlicer are kept.</p></div>
@@ -119,7 +119,7 @@ const markup=`
  <h3>Model library</h3><div class="slfind"><input type="search" id="slOpenSearch" placeholder="Search models" aria-label="Search models"><select id="slOpenFolder" aria-label="Folder"></select></div>
  <div id="slOpenList" aria-live="polite"></div><div class="actions"><button type="button" id="slOpenClose">Cancel</button></div></dialog>
 <dialog id="slSaveDialog" aria-labelledby="slSaveTitle"><h2 id="slSaveTitle"></h2><div id="slSaveText"></div><progress id="slSaveBar" max="100" value="0" hidden></progress><p class="slerror" id="slSaveError" role="alert" hidden></p>
- <div class="actions"><button type="button" id="slSaveCancel">Cancel</button><button type="button" id="slSaveDrop">Don’t save</button><button type="button" class="primary" id="slSaveGo">Save</button></div></dialog>
+ <div class="actions"><button type="button" id="slSaveCancel">Cancel</button><button type="button" class="primary" id="slSaveGo">Save</button></div></dialog>
 <dialog id="slFilamentDialog" class="slfilament" aria-labelledby="slFilamentTitle"><h2 id="slFilamentTitle"></h2><div id="slFilamentForm"></div><div class="actions"><button type="button" id="slFilamentReset">Undo changes</button><button type="button" class="primary" id="slFilamentClose">Done</button></div></dialog>
 <dialog id="slPresetDialog" aria-labelledby="slPresetTitle"><h2 id="slPresetTitle">Save print profile</h2><p class="notice">Keeps the current process settings so you can pick them for any model on this kind of printer.</p><input id="slPresetName" maxlength="80" aria-label="Preset name" style="width:100%"><p class="slerror" id="slPresetError" hidden></p><div class="actions"><button type="button" id="slPresetCancel">Cancel</button><button type="button" class="primary" id="slPresetSave">Save</button></div></dialog>
 <dialog id="slicerPrint" aria-labelledby="slPrintTitle"><div class="slsendhead"><h2 id="slPrintTitle">Send print job</h2><button type="button" id="slPrintCancel" aria-label="Close">✕</button></div>
@@ -129,7 +129,7 @@ const markup=`
   <h3>Printer</h3><div class="slsendprinter"><button type="button" class="card" id="slPrintPrinter"></button><button type="button" id="slPrintRefresh" title="Check the printer again" aria-label="Check the printer again" data-icon-name="rotate"></button><div class="card plate"><small>Plate</small><span id="slPrintPlate"></span></div></div></div></div>
  <h3>Filament</h3><div class="sltiles" id="slPrintSlots"></div>
  <div class="sloptions" id="slPrintOptions"></div>
- <label class="slcheck"><input type="checkbox" id="slPrintClear">The build plate is clean and empty</label><p class="slerror" id="slPrintError" role="status" hidden></p>
+ <p class="slerror" id="slPrintError" role="status" hidden></p>
  <div class="actions"><button type="button" id="slPrintSend">Send without printing</button><button type="button" class="primary" id="slPrintStart" disabled>Print</button></div></dialog>`;
 
 // ---- small helpers ----
@@ -444,15 +444,14 @@ function build(){
  if(built)return;built=true;addStyle();$id('slicerView').innerHTML=markup;for(const b of $id('slicerView').querySelectorAll('[data-icon-name]'))b.append(icon(b.dataset.iconName));
  view=createViewer($id('slCanvas'));
  let pickFresh=false;const choose=fresh=>{if(!uploading&&!busyJob){pickFresh=fresh;$id('slFile').click()}};
- $id('slChoose').onclick=()=>choose(false);$id('slBrowse').onclick=()=>openPicker(false);$id('slAdd').onclick=()=>openPicker(false);$id('slOpen').onclick=()=>closing(()=>openPicker(true));
- $id('slSaveFile').onclick=()=>openSave('confirm');$id('slSaveGo').onclick=()=>{if(saving.stage==='ask'){saving.stage='confirm';renderSave()}else if(saving.stage==='confirm')saveFile()};$id('slSaveCancel').onclick=()=>$id('slSaveDialog').close();
- $id('slSaveDrop').onclick=()=>{const next=saving.next;saving=null;ui.unsaved=false;$id('slSaveDialog').close();next?.()};
+ $id('slChoose').onclick=()=>choose(false);$id('slBrowse').onclick=()=>openPicker(false);$id('slAdd').onclick=()=>openPicker(false);$id('slOpen').onclick=()=>openPicker(true);
+ $id('slSaveFile').onclick=openSave;$id('slSaveGo').onclick=()=>{if(saving.stage==='confirm')saveFile()};$id('slSaveCancel').onclick=()=>$id('slSaveDialog').close();
  $id('slSaveDialog').oncancel=e=>{if(saving?.stage==='busy')e.preventDefault()};$id('slSaveDialog').onclose=()=>{if(saving?.stage!=='busy')saving=null};
  $id('slFile').onchange=()=>{const files=[...$id('slFile').files];$id('slFile').value='';if(files.length){$id('slOpenDialog').close();addFiles(files,pickFresh)}};
  $id('slOpenUpload').onclick=()=>choose(picker.fresh);$id('slOpenClose').onclick=()=>$id('slOpenDialog').close();$id('slOpenFolder').onchange=()=>listSources();
  let typing;$id('slOpenSearch').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>listSources(),250)};
  const stage=$id('slStage');stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('over')});stage.addEventListener('dragleave',()=>stage.classList.remove('over'));stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');addFiles([...e.dataTransfer.files])});
- const leave=()=>{newProject();if(location.hash==='#slice')render();else location.hash='slice'};$id('slNew').onclick=()=>closing(leave);
+ const leave=()=>{newProject();if(location.hash==='#slice')render();else location.hash='slice'};$id('slNew').onclick=leave;
  $id('slPrinter').onclick=()=>openPrinters($id('slPrinters').hidden);
  $id('slPrinters').parentElement.onkeydown=e=>{const list=$id('slPrinters'),rows=[...list.children],now=rows.indexOf(document.activeElement);if(e.key==='Escape'&&!list.hidden){openPrinters(false);$id('slPrinter').focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden){if(!$id('slPrinter').disabled)openPrinters(true)}else rows[(now+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus()}else if(e.key==='Tab')openPrinters(false)};
  $id('slPlate').onchange=()=>{ui.plate=$id('slPlate').value;commit()};
@@ -472,20 +471,20 @@ function build(){
  $id('slPresetSave').onclick=async()=>{try{const row=await api('/api/slicer',{action:'preset-save',printer:ui.printer,name:$id('slPresetName').value,base:ui.process,settings:{...savedPreset()?.settings,...ui.settings}});options.saved=[...options.saved.filter(p=>p.name.toLowerCase()!==row.name.toLowerCase()),row];if(savedPreset()?.id===options.default_preset&&savedPreset()?.name.toLowerCase()===row.name.toLowerCase())options.default_preset=row.id;ui.preset=row.id;ui.settings={};$id('slPresetDialog').close();toast('Saved “'+row.name+'”');commit()}catch(e){$id('slPresetError').hidden=false;$id('slPresetError').textContent=e.message}};
  $id('slDeletePreset').onclick=async()=>{const p=savedPreset();if(!p||!confirm('Delete the preset “'+p.name+'”?'))return;try{await api('/api/slicer',{action:'preset-delete',preset:p.id});options.saved=options.saved.filter(x=>x!==p);ui.settings={...p.settings,...ui.settings};ui.preset='';commit()}catch(e){toast(e.message)}};
  // tools
- $id('slArrange').onclick=arrange;for(const [id,name] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slPaint','paint'],['slClone','clone']])$id(id).onclick=()=>setTool(tool===name?'':name);
+ $id('slOrient').onclick=()=>autoPlace(chosen());$id('slArrange').onclick=arrange;for(const [id,name] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slPaint','paint'],['slClone','clone']])$id(id).onclick=()=>setTool(tool===name?'':name);
  $id('slDelete').onclick=removeSelected;$id('slUndo').onclick=()=>travel(past,future);$id('slRedo').onclick=()=>travel(future,past);
  $id('slGo').onclick=startSlice;$id('slCancel').onclick=startSlice;$id('slError').onclick=()=>showError('');
  $id('slName').onchange=async()=>{try{projectState=await api('/api/slicer',{action:'rename',project,name:$id('slName').value})}catch(e){toast(e.message);$id('slName').value=projectState.name}};
  $id('slDownload').onclick=()=>{const a=el('a',{href:'/api/slicer/download?id='+project,download:''});document.body.append(a);a.click();a.remove()};
  $id('slSend').onclick=async()=>{const b=$id('slSend');b.disabled=true;try{const name=await send();toast('Sent '+name+' to '+printer().name)}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='Send to printer'}};
  $id('slSave').onclick=async()=>{const b=$id('slSave');b.disabled=true;try{await api('/api/slicer',{action:'library',project});toast('Saved to the Model library')}catch(e){toast(e.message)}finally{b.disabled=false}};
- $id('slPrint').onclick=openPrint;$id('slPrintCancel').onclick=()=>$id('slicerPrint').close();$id('slPrintClear').onchange=renderSend;$id('slPrintStart').onclick=startPrint;$id('slPrintSend').onclick=sendOnly;$id('slPrintRefresh').onclick=checkPrinter;Object.assign($id('slPrintPrinter').dataset,{spools:'printer'});$id('slPrintPrinter').setAttribute('aria-haspopup','menu');$id('slPrintPrinter').onclick=choosePrinter;$id('slPrintImage').onerror=()=>{$id('slPrintImage').hidden=true};
+ $id('slPrint').onclick=openPrint;$id('slPrintCancel').onclick=()=>$id('slicerPrint').close();$id('slPrintStart').onclick=startPrint;$id('slPrintSend').onclick=sendOnly;$id('slPrintRefresh').onclick=checkPrinter;Object.assign($id('slPrintPrinter').dataset,{spools:'printer'});$id('slPrintPrinter').setAttribute('aria-haspopup','menu');$id('slPrintPrinter').onclick=choosePrinter;$id('slPrintImage').onerror=()=>{$id('slPrintImage').hidden=true};
  $id('slPrintEdit').onclick=()=>{job_.naming=true;renderSend();const i=$id('slPrintRename');i.value=projectState.name;i.focus();i.select()};
  const named=async keep=>{if(!job_?.naming)return;job_.naming=false;const name=$id('slPrintRename').value.trim();try{if(keep&&name&&name!==projectState.name){projectState=await api('/api/slicer',{action:'rename',project,name});render()}}catch(e){job_.error=e.message}renderSend()};
  $id('slPrintRename').onblur=()=>named(true);$id('slPrintRename').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();named(true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();named(false)}};
  $id('slFilamentClose').onclick=()=>$id('slFilamentDialog').close();$id('slFilamentReset').onclick=()=>{delete ui.filamentSettings[editingSlot];filamentForm.refresh();commit()};$id('slFilamentDialog').onclose=()=>{editingSlot=null;filamentForm=null;$id('slFilamentForm').replaceChildren()};
  // plate interaction
- view.on={...painter,sign:()=>{if(!busyJob)renameSheet()},select(n,more){closeMenu();if(n==null){if(!more)selected.clear()}else if(more){selected.has(n)?selected.delete(n):selected.add(n)}else if(!selected.has(n)||selected.size>1)selected=new Set([n]);render()},isSelected:n=>selected.has(n),
+ view.on={...painter,sign:()=>{if(!busyJob)renameSheet()},plate:name=>{if(!busyJob)(name==='orient'?autoPlace:arrange)()},select(n,more){closeMenu();if(n==null){if(!more)selected.clear()}else if(more){selected.has(n)?selected.delete(n):selected.add(n)}else if(!selected.has(n)||selected.size>1)selected=new Set([n]);render()},isSelected:n=>selected.has(n),
   grab:()=>[...chosen().map(i=>({i,x:i.x,y:i.y})),...(selected.has(TOWER)&&ui.tower?[{i:ui.tower,x:ui.tower.x,y:ui.tower.y}]:[])],
   drag(start,dx,dy){const b=options.bed;for(const s of start){s.i.x=clamp(s.x+dx,b.x-40,b.x+b.width+40);s.i.y=clamp(s.y+dy,b.y-40,b.y+b.depth+40)}scene();gizmoValues()},drop(){commit()},
   spin(start,axis,angle){const m=turning(axis,angle);for(const s of start)s.i.turn=multiply(s.turn,m);scene();$id('slHint').textContent=Math.round(angle*180/Math.PI)+'°'},turns:()=>chosen().map(i=>({i,turn:i.turn})),
@@ -497,12 +496,12 @@ function build(){
 function fit(){if(active)$id('slicerView').style.setProperty('--sltop',Math.round($id('slWork').getBoundingClientRect().top+window.scrollY)+'px');if(ui)centre()}
 
 function keys(e){
- if(active&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&projectState?.library){e.preventDefault();if(!$id('slSaveFile').disabled&&!document.querySelector('dialog[open]'))openSave('confirm');return}
+ if(active&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&projectState?.library){e.preventDefault();if(!$id('slSaveFile').disabled&&!document.querySelector('dialog[open]'))openSave();return}
  if(!active||!ready()||e.target.closest?.('input,select,textarea,dialog')||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(mode==='layers'){if(k==='arrowup'||k==='arrowdown'){e.preventDefault();const s=$id('slLayer');s.value=+s.value+(k==='arrowup'?1:-1)*(e.shiftKey?10:1);showLayer(+s.value)}return}
  const nudge=(dx,dy)=>{for(const i of chosen()){i.x+=dx;i.y+=dy}if(selected.has(TOWER)&&ui.tower){ui.tower.x+=dx;ui.tower.y+=dy}commit()},step=e.shiftKey?1:10;
  const act=mod?{z:()=>e.shiftKey?travel(future,past):travel(past,future),y:()=>travel(future,past),a:()=>{selected=new Set(itemsOn().map(i=>i.n));render()},d:()=>cloneItems(1),k:()=>cloneItems(1),c:()=>{copied=chosen().map(i=>i.n)},v:()=>{const from=ui.items.filter(i=>copied.includes(i.n)&&objectOf(i));if(from.length)cloneItems(1,from)}}[k]
-  :{delete:removeSelected,backspace:removeSelected,escape:()=>{closeMenu();if(tool)setTool('');else{selected.clear();render()}},a:arrange,m:()=>setTool(tool==='move'?'':'move'),r:()=>setTool(tool==='rotate'?'':'rotate'),s:()=>setTool(tool==='scale'?'':'scale'),f:()=>setTool(tool==='lay'?'':'lay'),n:()=>setTool(tool==='paint'?'':'paint'),...Object.fromEntries(options.slots.filter(s=>s.loaded).slice(0,9).map((s,i)=>[String(i+1),()=>pickSpool(s)])),...tool==='paint'?{e:()=>{brush.erase=!brush.erase;render()},...Object.fromEntries(Object.entries(PAINT_TOOLS).map(([kind,t])=>[t[1].toLowerCase(),()=>setBrushKind(kind)]))}:{},arrowleft:()=>nudge(-step,0),arrowright:()=>nudge(step,0),arrowup:()=>nudge(0,step),arrowdown:()=>nudge(0,-step),pageup:()=>spinBy([0,0,1],45),pagedown:()=>spinBy([0,0,1],-45)}[k];
+  :{delete:removeSelected,backspace:removeSelected,escape:()=>{closeMenu();if(tool)setTool('');else{selected.clear();render()}},a:arrange,q:()=>autoPlace(chosen()),m:()=>setTool(tool==='move'?'':'move'),r:()=>setTool(tool==='rotate'?'':'rotate'),s:()=>setTool(tool==='scale'?'':'scale'),f:()=>setTool(tool==='lay'?'':'lay'),n:()=>setTool(tool==='paint'?'':'paint'),...Object.fromEntries(options.slots.filter(s=>s.loaded).slice(0,9).map((s,i)=>[String(i+1),()=>pickSpool(s)])),...tool==='paint'?{e:()=>{brush.erase=!brush.erase;render()},...Object.fromEntries(Object.entries(PAINT_TOOLS).map(([kind,t])=>[t[1].toLowerCase(),()=>setBrushKind(kind)]))}:{},arrowleft:()=>nudge(-step,0),arrowright:()=>nudge(step,0),arrowup:()=>nudge(0,step),arrowdown:()=>nudge(0,-step),pageup:()=>spinBy([0,0,1],45),pagedown:()=>spinBy([0,0,1],-45)}[k];
  if(!act||mod&&['c'].includes(k)&&String(getSelection()))return;if(k.startsWith('arrow')&&!selected.size)return;e.preventDefault();act();
 }
 let copied=[];
@@ -515,9 +514,29 @@ function cloneItems(count,from=chosen()){
  const added=[];for(let n=0;n<count;n++)for(const i of from)added.push(newItem(i.key,{turn:i.turn.map(r=>[...r]),scale:[...i.scale],settings:{...i.settings},...i.as?{as:{...i.as}}:{},...i.paint?{paint:i.paint}:{}}));const failed=placeItems(added,itemsOn(),false);ui.items.push(...added);selected=new Set(added.map(i=>i.n));if(failed)toast(failed+(failed===1?' copy does':' copies do')+' not fit on the plate. Try Arrange.');commit();
 }
 function spinBy(axis,degrees){for(const i of chosen())i.turn=multiply(i.turn,turning(axis,degrees*Math.PI/180));commit()}
-function layFlat(item,normal){
- const n=unit([0,1,2].map(c=>[0,1,2].reduce((s,r)=>s+normal[r]/item.scale[r]*item.turn[r][c],0))),down=[0,0,-1],axis=cross(n,down),sin=Math.hypot(...axis),cos=dotp(n,down);
- if(sin>1e-6)item.turn=multiply(item.turn,turning(axis.map(v=>v/sin),Math.atan2(sin,cos)));else if(cos<0)item.turn=multiply(item.turn,[[1,0,0],[0,-1,0],[0,0,-1]]);selected=new Set([item.n]);setTool('');commit();
+function layFlat(item,normal){standOn(item,unit([0,1,2].map(c=>[0,1,2].reduce((s,r)=>s+normal[r]/item.scale[r]*item.turn[r][c],0))));selected=new Set([item.n]);setTool('');commit()}
+/** Turn an item the short way round until the direction n, as it lies now, points down. */
+function standOn(item,n){const down=[0,0,-1],axis=cross(n,down),sin=Math.hypot(...axis),cos=dotp(n,down);if(sin>1e-6)item.turn=multiply(item.turn,turning(axis.map(v=>v/sin),Math.atan2(sin,cos)));else if(cos<0)item.turn=multiply(item.turn,[[1,0,0],[0,-1,0],[0,0,-1]])}
+/** The side of an item that prints best facing down: little to support, a wide base, not too tall. All measures are relative to the model's size. */
+function bestSide(item){
+ const m=matrixOf(item),parts=view.parts(objectOf(item).id).map(({v,f})=>{const w=new Float32Array(v.length);for(let i=0;i<v.length;i+=3)for(let c=0;c<3;c++)w[i+c]=v[i]*m[0][c]+v[i+1]*m[1][c]+v[i+2]*m[2][c];return{w,f,n:new Float32Array(f.length),a:new Float32Array(f.length/3)}}),bins=new Map();let all=0,volume=0;
+ for(const{w,f,n,a}of parts)for(let i=0;i<f.length;i+=3){const p=f[i]*3,q=f[i+1]*3,r=f[i+2]*3,ax=w[q]-w[p],ay=w[q+1]-w[p+1],az=w[q+2]-w[p+2],bx=w[r]-w[p],by=w[r+1]-w[p+1],bz=w[r+2]-w[p+2],x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,l=Math.hypot(x,y,z);if(!(l>1e-9))continue;volume+=x*w[p]+y*w[p+1]+z*w[p+2];n[i]=x/l;n[i+1]=y/l;n[i+2]=z/l;a[i/3]=l/2;all+=l/2;
+  const key=Math.round(x/l*50)*10201+Math.round(y/l*50)*101+Math.round(z/l*50);let b=bins.get(key);if(!b)bins.set(key,b=[0,0,0,0]);b[0]+=x/2;b[1]+=y/2;b[2]+=z/2;b[3]+=l/2}
+ if(!all)return null;const out=volume<0?-1:1,groups=[...bins.values()].map(b=>({n:unit(b.slice(0,3)).map(v=>v*out),a:b[3]})).sort((a,b)=>b.a-a.a),tries=[[0,0,-1]];
+ for(const n of[...groups.slice(0,60).map(g=>g.n),[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1]])if(tries.length<40&&!tries.some(t=>dotp(t,n)>.9998))tries.push(n);
+ let best=null;for(const d of tries){
+  let low=-Infinity,high=Infinity,base=0,hang=0;for(const{w}of parts)for(let i=0;i<w.length;i+=3){const h=w[i]*d[0]+w[i+1]*d[1]+w[i+2]*d[2];if(h>low)low=h;if(h<high)high=h}
+  for(const{w,f,n,a}of parts)for(let i=0;i<f.length;i+=3){if((n[i]*d[0]+n[i+1]*d[1]+n[i+2]*d[2])*out<.999)continue;const p=f[i]*3;if(w[p]*d[0]+w[p+1]*d[1]+w[p+2]*d[2]>low-.05)base+=a[i/3]}
+  for(const g of groups){const k=dotp(g.n,d);if(k>.72)hang+=g.a*k}const tall=low-high,score=10*Math.max(0,hang-base)/all+.3*Math.min(30,tall/Math.sqrt(base+1e-6))+(tall>options.bed.height?50:0)-(d===tries[0]?.1:0);if(!best||score<best.score)best={d,score}}
+ return best.d;
+}
+/** Put the best side down: the given models, or everything on the plate. */
+function autoPlace(list=[]){
+ if(!ready()||busyJob||mode!=='model')return;const all=itemsOn(),items=list.length?list:all;if(!items.length)return;let turned=0;
+ for(const item of items){const d=bestSide(item);if(d&&d[2]>-.99996){standOn(item,d);turned++}}
+ if(!turned)return toast(items.length===1?'This model already has its best side down.':'All models already have their best side down.');
+ const text=turned===1?'1 model turned':turned+' models turned';if(!problems().size){commit();toast(text);return}
+ if(items.length===all.length){arrange();if(!problems().size)toast(text+' and the plate arranged')}else{if(placeItems(items,all.filter(i=>!items.includes(i)),false))toast('Not everything fits on this plate. What is left over waits beside it.');commit()}
 }
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dotp=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
 // Which of the model's own axes points along a plate axis; exact while it is turned in 90° steps.
@@ -578,11 +597,11 @@ window.showSlicer=async()=>{
  const first=!active;active=true;build();if(first)window.scrollTo({top:0});
  loadDraft();
  const id=/^#slice=([0-9a-f]{32})$/.exec(location.hash)?.[1]||null;
- if(id&&id!==ui.project&&ui.unsaved&&ui.project){waitingOpen=()=>{location.hash='slice='+id};window.history.replaceState(null,'','#slice='+ui.project)}else if(id&&id!==ui.project){ui={...freshUi(),printer:ui.printer,project:id};sliced='';selected=new Set()}
+ if(id&&id!==ui.project){ui={...freshUi(),printer:ui.printer,project:id};sliced='';selected=new Set()}
  if(!id&&ui.project)window.history.replaceState(null,'','#slice='+ui.project);
  if(project!==ui.project){project=ui.project;model=null;projectState=null;meshSeq=previewSeq=0;preview=null;dropMeshes(true);view.clear();forget();setMode('model')}
  if(!printerList.some(p=>p.id===ui.printer&&slicable().includes(p)))ui.printer=(slicable().find(p=>p.id===selectedPrinter)||slicable()[0])?.id||'';
- fit();render();loadOptions();if(project)follow();if(waitingOpen){const next=waitingOpen;waitingOpen=null;closing(next)}
+ fit();render();loadOptions();if(project)follow();
 };
 
 let optionsRun=0,optionsFailed=false,shownFor='';const pages=new Map();
@@ -662,7 +681,7 @@ function render(){
  const note=$id('slPrinterNote');note.hidden=!!options&&!options.offline&&options.ready;note.textContent=!options?'Reading the printer’s filaments…':!options.ready?'The slicing service is not running on the server.':'This printer is offline, so its spools are unknown. You can still slice and download; pick each material below.';
  if(options){const plate=$id('slPlate');plate.replaceChildren(...options.plates.map(p=>el('option',{value:p.id,textContent:p.name,selected:p.id===ui.plate})));plate.disabled=options.plates.length<2;renderFilaments();renderProcess()}else $id('slPlate').replaceChildren();
  if(ok){if(towerNeeded()&&!ui.tower){placeTower();lastSnapshot=lastSnapshot&&snapshot()}scene();renderGizmo()}else $id('slGizmo').hidden=true;
- const some=chosen().length>0;for(const id of ['slDelete','slClone'])$id(id).disabled=!some;for(const id of ['slArrange','slMove','slRotate','slScale','slLay','slPaint'])$id(id).disabled=!ok||!itemsOn().length;$id('slUndo').disabled=!past.length;$id('slRedo').disabled=!future.length;$id('slAdd').disabled=uploading||busyJob;
+ const some=chosen().length>0;for(const id of ['slDelete','slClone'])$id(id).disabled=!some;for(const id of ['slOrient','slArrange','slMove','slRotate','slScale','slLay','slPaint'])$id(id).disabled=!ok||!itemsOn().length;$id('slUndo').disabled=!past.length;$id('slRedo').disabled=!future.length;$id('slAdd').disabled=uploading||busyJob;
  for(const [id,n] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slPaint','paint'],['slClone','clone']])$id(id).setAttribute('aria-pressed',String(tool===n));
  const isFresh=fresh(),missing=!ok||!usedColors().length||usedColors().some(c=>!slotOf(ui.colors[c.id])?.loaded),blocked=[...trouble.values()].includes('out');
  const go=$id('slGo');go.disabled=busyJob||missing||blocked||!options.ready||uploading||isFresh;go.textContent=busyJob&&projectState?.job.kind==='slice'?'Slicing…':'Slice plate'+(ui.sheets>1?' '+ui.at:'');go.classList.toggle('primary',!isFresh);
@@ -1051,26 +1070,23 @@ function chosenProcess(){if((ui.preset||ui.process)===defaultId()&&!Object.keys(
 function editKey(){
  const text=JSON.stringify([ui.items.filter(objectOf).map(i=>[i.key,i.p,matrixOf(i),i.x.toFixed(1),i.y.toFixed(1),Object.entries(i.settings||{}).sort(),Object.entries(i.as||{}).map(([a,b])=>[a,b,b>32?ui.colors[b]:0]),i.paint?.key||'']),Object.entries(ui.titles||{}).filter(t=>t[1]),chosenProcess()&&[ui.process,chosenProcess()]]);
  let a=5381,b=52711;for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a,33)^c;b=Math.imul(b,31)^c}return text.length+'.'+(a>>>0)+'.'+(b>>>0)}
-let saving=null,waitingOpen=null; // saving: {stage, next}. waitingOpen: what to open once the changes here are dealt with
+let saving=null; // {stage, progress, error}
 const fileName=()=>projectState?.library?.name||'this file';
-/** Leave the project on the plate. Unsaved changes to a library file are offered for saving first. */
-function closing(next){if(ui?.unsaved&&ui.project)openSave('ask',next);else next()}
-function openSave(stage,next=null){if(saving?.stage==='busy')return;saving={stage,next};renderSave();if(!$id('slSaveDialog').open)$id('slSaveDialog').showModal();$id('slSaveGo').focus()}
+function openSave(){if(saving?.stage==='busy')return;saving={stage:'confirm'};renderSave();if(!$id('slSaveDialog').open)$id('slSaveDialog').showModal();$id('slSaveGo').focus()}
 function renderSave(){
  const {stage,error,progress=0}=saving,box=$id('slSaveText'),busy=stage==='busy',say=(...rows)=>box.replaceChildren(...rows.filter(Boolean).map(([t,warn])=>el('p',{className:warn?'slwarn':'',textContent:t})));
- $id('slSaveTitle').textContent=stage==='ask'?'Save your changes?':busy?'Saving “'+fileName()+'”…':'Overwrite “'+fileName()+'”?';
- if(stage==='ask')say(['You changed “'+fileName()+'” since you opened it from the Model library.']);
- else if(busy)say(['Please keep this page open.']);
+ $id('slSaveTitle').textContent=busy?'Saving “'+fileName()+'”…':'Overwrite “'+fileName()+'”?';
+ if(busy)say(['Please keep this page open.']);
  else{const on=new Set(ui.items.map(i=>i.key)),off=model?[...objectsByKey].filter(([k,o])=>o.printable&&!on.has(k)).length:0,plates=new Set(ui.items.map(i=>i.p)).size,n=ui.items.length,loses=projectState?.library?.loses||[];
   say(['The file in the Model library is replaced with what you have here: '+n+(n===1?' model':' models')+' on '+plates+(plates===1?' plate':' plates')+'.'],off&&[off+(off===1?' model is not on a plate and is':' models are not on a plate and are')+' removed from the file.',true],loses.length&&['This file has things that cannot be kept: '+loses.join(', ')+'.',true])}
- $id('slSaveBar').hidden=!busy;$id('slSaveBar').value=progress;$id('slSaveDrop').hidden=stage!=='ask';$id('slSaveCancel').hidden=busy;$id('slSaveGo').hidden=busy;$id('slSaveGo').textContent=stage==='ask'?'Save':'Overwrite';$id('slSaveError').hidden=!error;$id('slSaveError').textContent=error||'';
+ $id('slSaveBar').hidden=!busy;$id('slSaveBar').value=progress;$id('slSaveCancel').hidden=busy;$id('slSaveGo').hidden=busy;$id('slSaveGo').textContent='Overwrite';$id('slSaveError').hidden=!error;$id('slSaveError').textContent=error||'';
 }
 /** A picture of each plate for the library and other slicers, without the plate itself. */
 async function platePictures(sheets){
  const until=Date.now()+15000;while(Date.now()<until&&ui.items.some(i=>i.paint&&session?.n!==i.n&&!skinOf(i)))await new Promise(r=>setTimeout(r,120));
  const shown=ui.at,was=view.mode,images={};view.mode='model';try{for(const p of sheets){goSheet(p);scene();images[p]=view.picture?.()||null}}finally{goSheet(shown);view.mode=was;scene()}return images}
 async function saveFile(){
- const id=project,next=saving.next;saving={stage:'busy',next,progress:0};renderSave();const still=()=>{if(project!==id)throw Error('Another project was opened')};
+ const id=project;saving={stage:'busy',progress:0};renderSave();const still=()=>{if(project!==id)throw Error('Another project was opened')};
  try{
   const until=Date.now()+120000;while(!ready()){if(Date.now()>until)throw Error('This project did not load. Try again.');await new Promise(r=>setTimeout(r,200));still()}
   await storePaint();still();
@@ -1083,8 +1099,8 @@ async function saveFile(){
   for(let failed=0;;){await new Promise(r=>setTimeout(r,400));let now;try{now=(await api('/api/slicer/project?id='+id)).save;failed=0}catch(e){if(++failed>5)throw e;continue}still();
    if(now?.seq!==made.seq)throw Error('This project is being saved somewhere else. Try again.');if(now.state==='error')throw Error(now.error||'Could not save this project');if(now.state==='done')break;saving.progress=now.progress||0;renderSave()}
   await api('/api/slicer',{action:'save-commit',project:id,seq:made.seq});
-  if(project===id){ui.savedKey=key;save()}saving=null;$id('slSaveDialog').close();toast('Saved “'+fileName()+'” in the Model library');if(next)next();else render();
- }catch(e){saving={stage:'confirm',next,error:e.message};renderSave();if(!$id('slSaveDialog').open)$id('slSaveDialog').showModal()}
+  if(project===id){ui.savedKey=key;save()}saving=null;$id('slSaveDialog').close();toast('Saved “'+fileName()+'” in the Model library');render();
+ }catch(e){saving={stage:'confirm',error:e.message};renderSave();if(!$id('slSaveDialog').open)$id('slSaveDialog').showModal()}
 }
 const picker={fresh:false,run:0};
 /** fresh: open as a new project. Otherwise the model joins the current plate. */
@@ -1129,7 +1145,7 @@ async function startSlice(){
   if(!ready()||uploading)return;showError('');setMode('model');const body=request_(),mark=signature();$id('slGo').disabled=true;await storePaint();projectState=await api('/api/slicer',{action:'slice',...body});sliced=mark;save();follow();return true;
  }catch(e){showError(e.message);render()}
 }
-window.openInSlicer=async (file,printer='')=>{loadDraft();if(ui.unsaved&&ui.project){waitingOpen=()=>openInSlicer(file,printer);if(location.hash.startsWith('#slice'))showSlicer();else location.hash='slice';return}toast('Opening the model…');try{const value=await api('/api/slicer',{action:'open',file});ui={...freshUi(),printer:printer||ui?.printer||'',project:value.project};sliced='';save();location.hash='slice='+value.project}catch(e){toast(e.message)}};
+window.openInSlicer=async (file,printer='')=>{loadDraft();toast('Opening the model…');try{const value=await api('/api/slicer',{action:'open',file});ui={...freshUi(),printer:printer||ui?.printer||'',project:value.project};sliced='';save();location.hash='slice='+value.project}catch(e){toast(e.message)}};
 // Copies the sliced file to the printer once; later calls reuse the copy.
 async function send(note=t=>{$id('slSend').textContent=t}){
  const seq=projectState.job.seq;let value=await api('/api/slicer/project?id='+project);
@@ -1143,7 +1159,7 @@ const sendOpen=()=>!!job_&&$id('slicerPrint').open;
 const REMEMBER='printCenterTimelapse:';
 async function openPrint(){
  job_={state:'',idle:false,error:'',options:{},timelapse:recall(ui.printer),box:null,naming:false,busy:'',result:projectState.job.result};
- $id('slPrintClear').checked=false;$id('slicerPrint').showModal();renderSend();await checkPrinter();
+ $id('slicerPrint').showModal();renderSend();await checkPrinter();
 }
 const printStates={standby:'Ready',complete:'Ready',cancelled:'Ready'};
 /** What a printer is doing: {now, idle, text, error}. */
@@ -1163,7 +1179,7 @@ function choosePrinter(){
 /** Print on another printer of this model. Its spools differ, so each colour moves to the spool that matches the one picked before. */
 async function switchPrinter(target){
  const j=job_,old={printer:ui.printer,colors:ui.colors,filaments:ui.filaments,filamentSettings:ui.filamentSettings},was=allColors().map(c=>[c.id,slotOf(ui.colors[c.id])]).filter(r=>r[1]);
- j.check=null;j.state='Checking…';j.idle=false;j.error='';j.busy='Reading spools…';$id('slPrintClear').checked=false;ui.printer=target.id;ui.filaments={};ui.filamentSettings={};renderSend();
+ j.check=null;j.state='Checking…';j.idle=false;j.error='';j.busy='Reading spools…';ui.printer=target.id;ui.filaments={};ui.filamentSettings={};renderSend();
  loadOptions();for(let i=0;i<60&&shownFor!==target.id&&!optionsFailed;i++)await new Promise(r=>setTimeout(r,200));
  j.busy='';if(ui.printer!==target.id)return;
  if(shownFor!==target.id){Object.assign(ui,old);optionsFailed=false;showError('');loadOptions();save();render();if(job_===j){await checkPrinter();j.error='Could not read the spools of '+target.name+'. Still set to '+printer().name+'.';renderSend()}return}
@@ -1219,9 +1235,9 @@ function renderSend(){
  if(ext&&boxed){const on=!colors.some(c=>slotOf(ui.colors[c.id])?.external);rows.push(onOff('Enable box',colors.length>1?'Off prints everything from the external spool':'Off uses the external spool',on,v=>{if(v){for(const c of colors){delete ui.colors[c.id];if(j.box?.[c.id]!=null)ui.colors[c.id]=j.box[c.id]}autoMap()}else{j.box=Object.fromEntries(colors.map(c=>[c.id,ui.colors[c.id]]));for(const c of colors)ui.colors[c.id]=ext.id}commit()},lock))}
  if('polar_cooler'in j.options)rows.push(onOff('Polar cooler','Stays set on the printer',j.options.polar_cooler,v=>{j.options.polar_cooler=v},j.busy));
  $id('slPrintOptions').replaceChildren(...rows);
- const again=!same&&!busyJob&&!j.busy,stuck=again&&$id('slGo').disabled,error=$id('slPrintError'),note=j.busy?'':j.error||(again?stuck?'This plate cannot be sliced as it is. Close this window and check the models and spools.':'Changed since the last slice. Print slices this plate again first.':'');error.hidden=!note;error.textContent=note;error.classList.toggle('soft',!j.error&&!stuck);
- const go=$id('slPrintStart'),only=$id('slPrintSend');$id('slPrintClear').disabled=!!j.busy;only.disabled=lock||stuck||j.state==='Offline';
- go.textContent=j.busy||(busyJob?'Slicing… '+(projectState.job.progress||0)+'%':'Print');go.disabled=lock||stuck||!j.idle||!$id('slPrintClear').checked;
+ const again=!same&&!busyJob&&!j.busy,stuck=again&&$id('slGo').disabled,error=$id('slPrintError'),note=j.busy?'':j.error||(stuck?'This plate cannot be sliced as it is. Close this window and check the models and spools.':'');error.hidden=!note;error.textContent=note;
+ const go=$id('slPrintStart'),only=$id('slPrintSend');only.disabled=lock||stuck||j.state==='Offline';
+ go.textContent=j.busy||(busyJob?'Slicing… '+(projectState.job.progress||0)+'%':'Print');go.disabled=lock||stuck||!j.idle;
 }
 /** Slice first when a spool or the printer changed. False when the window was closed meanwhile: then nothing may be sent or started. */
 async function sliced_(j,verb){
@@ -1405,12 +1421,19 @@ function createViewer(canvas){
  function decalOf(name,text,pencil){
   const room=(bed.width-20)/SCALE-(pencil?90:0),key=text+'|'+room;if(decals[name]?.key===key)return decals[name];const c=document.createElement('canvas'),g=c.getContext('2d'),font='700 76px system-ui,sans-serif';g.font=font;let letters=[...text];while(letters.length>1&&g.measureText(letters.join('')).width>room)letters.pop();const shown=letters.join('')+(letters.length<[...text].length?'…':''),wide=g.measureText(shown).width;
   c.width=Math.ceil(wide)+(pencil?96:0)+8;c.height=112;g.font=font;g.fillStyle='#ef754a';g.textBaseline='middle';g.fillText(shown,4,58);if(pencil){g.translate(wide+28,26);g.scale(2.6,2.6);g.strokeStyle='#8e8e96';g.lineWidth=1.8;g.lineCap=g.lineJoin='round';g.stroke(new Path2D(ICONS.pencil))}
+  return keepDecal(name,key,c)}
+ function keepDecal(name,key,c){
   const texture=decals[name]?.texture||gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,side,gl.CLAMP_TO_EDGE);
   return decals[name]={key,texture,w:c.width*SCALE,d:c.height*SCALE}}
+ // Buttons beside the plate, as in OrcaSlicer.
+ const PLATE_BUTTONS=[['orient','Auto place: best side down for every model on this plate'],['arrange','Auto arrange this plate']];let lit=null;
+ const buttonBoxes=()=>!sign||api.tool==='paint'||api.mode!=='model'||!placed.length?[]:PLATE_BUTTONS.map(([name],i)=>{const side=bed.width*.095,x=bed.x+bed.width+3,y=bed.y+bed.depth-side-i*side*1.2;return{name,box:[x,y,x+side,y+side]}});
+ function buttonDecal(name){const on=lit===name,key='button'+on,at='button-'+name+on;if(decals[at])return decals[at];const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=128;g.lineCap=g.lineJoin='round';g.beginPath();g.roundRect(5,5,118,118,14);g.fillStyle=on?'#009688':'rgba(120,120,128,.28)';g.fill();g.strokeStyle=on?'#ffffff':'#b4b4bb';g.lineWidth=4;g.stroke();g.translate(22,22);g.scale(3.5,3.5);g.lineWidth=1.5;g.stroke(new Path2D(ICONS[name]));return keepDecal(at,key,c)}
  const signBox=()=>{if(!sign)return null;const d=decalOf('title',sign.title,true),y=bed.y+bed.depth+2;return[bed.x,y,bed.x+d.w,y+d.d,d]};
  function paintSign(mvp){if(!sign)return;const n=decalOf('number',sign.number,false),x=bed.x+bed.width+3;gl.useProgram(decal.p);gl.uniformMatrix4fv(decal.u.mvp,false,mvp);gl.uniform1i(decal.u.art,0);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(decalArray);gl.bindBuffer(gl.ARRAY_BUFFER,decalBuffer);gl.depthMask(false);
-  for(const [x0,y0,x1,y1,d] of [signBox(),[x,bed.y,x+n.w,bed.y+n.d,n]]){gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([x0,y0,0,0,1,x1,y0,0,1,1,x1,y1,0,1,0,x0,y0,0,0,1,x1,y1,0,1,0,x0,y1,0,0,0]),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,6)}gl.depthMask(true);gl.bindVertexArray(null)}
- const onSign=e=>{const b=signBox(),p=b&&onPlane(e,[0,0,0],[0,0,1]);return!!p&&p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3]};
+  for(const [x0,y0,x1,y1,d] of [signBox(),[x,bed.y,x+n.w,bed.y+n.d,n],...buttonBoxes().map(b=>[...b.box,buttonDecal(b.name)])]){gl.bindTexture(gl.TEXTURE_2D,d.texture);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([x0,y0,0,0,1,x1,y0,0,1,1,x1,y1,0,1,0,x0,y0,0,0,1,x1,y1,0,1,0,x0,y1,0,0,0]),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,6)}gl.depthMask(true);gl.bindVertexArray(null)}
+ /** What is under the pointer beside the plate: 'sign', a button's name or null. */
+ const beside=e=>{const p=sign&&onPlane(e,[0,0,0],[0,0,1]),on=b=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];return!p?null:on(signBox())?'sign':buttonBoxes().find(b=>on(b.box))?.name||null};
  const mat=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
  function lens(){const c=Math.cos(camera.pitch),eye=[camera.target[0]+camera.distance*c*Math.sin(camera.yaw),camera.target[1]-camera.distance*c*Math.cos(camera.yaw),camera.target[2]+camera.distance*Math.sin(camera.pitch)],back=unit(sub(eye,camera.target)),right=[Math.cos(camera.yaw),Math.sin(camera.yaw),0],up=cross(back,right);
   const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight),f=1/Math.tan(.35),near=Math.max(1,camera.distance/60),far=camera.distance*4+1500;
@@ -1449,6 +1472,7 @@ function createViewer(canvas){
  api.draw=()=>{if(!frame)frame=requestAnimationFrame(paint)};
  api.clear=()=>{geometry=new Map();placed=[];tower=null;paths=null;api.mode='model';gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.bufferData(gl.ARRAY_BUFFER,1,gl.STATIC_DRAW);api.draw()};
  api.look=name=>{const angle={fit:[-.5,.75],top:[0,1.55],front:[0,.12],right:[Math.PI/2,.12]}[name];camera.yaw=angle[0];camera.pitch=angle[1];camera.target=[bed.x+bed.width/2,bed.y+bed.depth/2,name==='fit'||name==='top'?api.lift:api.side];const wide=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.distance=Math.max(bed.width,bed.depth)*(name==='top'?Math.max(1.72,1.6/wide):Math.max(1.84,2.25/wide));api.draw()};
+ api.parts=id=>geometry.get(id)?.parts||[];
  api.setScene=(newBed,items,newTower,newSign=null)=>{bed=newBed;sign=newSign;if(makeBed())api.look('fit');placed=items.map(i=>{const f=foot(i.id,i.matrix);return{...i,f,offset:[i.x-f.mid[0],i.y-f.mid[1],-f.low]}});tower=newTower;api.draw()};
  api.loadPaths=(data,header,colors)=>{gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);paths={offset:header.offset,colors};const sums=new Float64Array(256);let all=0;for(let i=0;i<data.length;i+=8){const v=Math.hypot(data[i+2]-data[i],data[i+3]-data[i+1])*data[i+5]*data[i+6];sums[data[i+7]&255]+=v;all+=v}api.shares=[...sums].map(v=>v/(all||1));api.hidden=0;api.draw()};
  function rayAt(e){const r=canvas.getBoundingClientRect(),l=lens(),sx=((e.clientX-r.left+api.shift)/r.width*2-1)*l.aspect/l.f,sy=(1-(e.clientY-r.top)/r.height*2)/l.f;return{eye:l.eye,ray:unit([0,1,2].map(i=>l.right[i]*sx+l.up[i]*sy-l.back[i])),l,r}}
@@ -1467,9 +1491,9 @@ function createViewer(canvas){
  canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true});try{canvas.setPointerCapture(e.pointerId)}catch{}pointers.set(e.pointerId,[e.clientX,e.clientY]);travelled=0;down=null;if(pointers.size>1){if(hold?.kind==='paint')api.on.paintEnd(false);else if(hold?.moved)api.on.drop?.();hold=null;return}if(api.mode!=='model'||e.button)return;
   if(api.tool==='paint'){const n=pick(e)?.n;if(n!=null&&n!==TOWER&&api.on.paintDown(e,n))hold={kind:'paint'};return}
   const spin=pickRing(e);if(spin){hold={kind:'spin',...spin,start:api.on.turns()};hold.from=angleOn(e,hold);return}
-  const hit=pick(e);down={hit,sign:!hit&&onSign(e),more:e.ctrlKey||e.metaKey||e.shiftKey};if(!hit||api.tool==='lay'||down.more)return;
+  const hit=pick(e);down={hit,beside:hit?null:beside(e),more:e.ctrlKey||e.metaKey||e.shiftKey};if(!hit||api.tool==='lay'||down.more)return;
   if(e.pointerType==='touch'&&!api.on.isSelected(hit.n))return;if(!api.on.isSelected(hit.n)){api.on.select(hit.n,false);down.picked=true}const p=onPlane(e,[0,0,Math.min(hit.point[2],bed.height)],[0,0,1]);if(p)hold={kind:'move',from:p,z:hit.point[2],start:api.on.grab()}});
- canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if(!old&&api.mode==='model'&&api.tool==='paint'){api.on.paintMove(e);return}if(!old){const a=api.mode==='model'&&api.tool==='rotate'?pickRing(e)?.axis??null:null;if(a!==hover){hover=a;api.draw()}const shape=a!=null?'grab':api.mode==='model'&&!api.tool&&onSign(e)?'pointer':'';if(canvas.style.cursor!==shape)canvas.style.cursor=shape;return}
+ canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if(!old&&api.mode==='model'&&api.tool==='paint'){api.on.paintMove(e);return}if(!old){const a=api.mode==='model'&&api.tool==='rotate'?pickRing(e)?.axis??null:null;if(a!==hover){hover=a;api.draw()}const near=api.mode==='model'&&a==null?beside(e):null,over=near&&(near!=='sign'&&!pick(e)||near==='sign'&&!api.tool)?near:null,mark=over==='sign'?null:over;if(mark!==lit){lit=mark;canvas.title=PLATE_BUTTONS.find(b=>b[0]===mark)?.[1]||'';api.draw()}const shape=a!=null?'grab':over?'pointer':'';if(canvas.style.cursor!==shape)canvas.style.cursor=shape;return}
   const dx=e.clientX-old[0],dy=e.clientY-old[1],before=[...pointers.values()].map(p=>[...p]);pointers.set(e.pointerId,[e.clientX,e.clientY]);travelled+=Math.abs(dx)+Math.abs(dy);
   if(hold?.kind==='paint'){api.on.paintMove(e);return}
   if(hold){if(travelled<4&&!hold.moved)return;hold.moved=true;if(hold.kind==='move'){const p=onPlane(e,[0,0,hold.z],[0,0,1]);if(p)api.on.drag(hold.start,p[0]-hold.from[0],p[1]-hold.from[1])}else{const a=angleOn(e,hold);if(a!=null&&hold.from!=null){let turn=a-hold.from;if(!e.shiftKey)turn=Math.round(turn/(Math.PI/36))*Math.PI/36;api.on.spin(hold.start,AXES[hold.axis],Math.atan2(Math.sin(turn),Math.cos(turn)))}}return}
@@ -1477,8 +1501,8 @@ function createViewer(canvas){
   if(pointers.size>1){const now=[...pointers.values()],gap=p=>Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);camera.distance=clamp(camera.distance*gap(before)/Math.max(1,gap(now)),15,2500);pan(dx/2,dy/2)}
   else if(e.buttons&(api.tool==='paint'&&api.mode==='model'?4:6)||e.shiftKey)pan(dx,dy);else{camera.yaw-=dx*.008;camera.pitch=clamp(camera.pitch+dy*.008,-.6,1.55)}settle()});
  for(const name of ['pointerup','pointercancel'])canvas.addEventListener(name,e=>{pointers.delete(e.pointerId);const was=hold;hold=null;if(was?.kind==='paint'){api.on.paintEnd(name==='pointerup');return}if(api.tool==='paint'&&api.mode==='model')return;if(was?.moved){api.on.drop();return}if(name==='pointercancel'||travelled>=6||pointers.size||api.mode!=='model')return;
-  if(e.button===2){api.on.menu(pick(e)?.n??null,e.clientX,e.clientY);return}if(e.button||!down||was?.kind==='spin')return;if(api.tool==='lay'){if(down.hit&&down.hit.n!==TOWER)api.on.lay(down.hit.n,down.hit.normal);return}if(down.sign&&api.on.sign){api.on.sign();return}if(!down.picked)api.on.select(down.hit?.n??null,down.more)});
- canvas.addEventListener('pointerleave',()=>{if(api.tool==='paint')api.on.paintLeave()});
+  if(e.button===2){api.on.menu(pick(e)?.n??null,e.clientX,e.clientY);return}if(e.button||!down||was?.kind==='spin')return;if(down.beside&&down.beside!=='sign'){api.on.plate(down.beside);return}if(api.tool==='lay'){if(down.hit&&down.hit.n!==TOWER)api.on.lay(down.hit.n,down.hit.normal);return}if(down.beside){api.on.sign();return}if(!down.picked)api.on.select(down.hit?.n??null,down.more)});
+ canvas.addEventListener('pointerleave',()=>{if(lit){lit=null;canvas.title='';api.draw()}if(api.tool==='paint')api.on.paintLeave()});
  canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey&&api.tool==='paint'&&api.mode==='model'&&api.on.paintWheel){api.on.paintWheel(e);return}camera.distance=clamp(camera.distance*Math.exp(e.deltaY*(e.deltaMode?.03:.0011)),15,2500);settle()},{passive:false});
  api.screen=(x,y,z)=>{const m=lens().mvp,r=canvas.getBoundingClientRect(),w=m[3]*x+m[7]*y+m[11]*z+m[15];return[r.left+((m[0]*x+m[4]*y+m[8]*z+m[12])/w+1)/2*r.width,r.top+(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w)/2*r.height]};
  return api;
