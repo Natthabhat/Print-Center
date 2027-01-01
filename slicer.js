@@ -1910,7 +1910,9 @@ function createViewer(canvas){
   if(e.button===2){api.on.menu(pick(e)?.n??null,e.clientX,e.clientY);return}if(e.button||!down||was?.kind==='spin')return;if(down.tool){api.on.toolClick(e,down.hit);return}if(down.beside&&down.beside!=='sign'){api.on.plate(down.beside);return}if(api.tool==='lay'){if(down.hit&&down.hit.n!==TOWER)api.on.lay(down.hit.n,down.hit.normal);return}if(down.beside){api.on.sign();return}if(!down.picked)api.on.select(down.hit?.n??null,down.more)});
  canvas.addEventListener('pointerleave',()=>{if(lit){lit=null;canvas.title='';api.draw()}if(api.tool==='paint')api.on.paintLeave()});
  canvas.addEventListener('dblclick',e=>{if(api.mode!=='model'||api.tool==='paint'||api.clicks)return;const hit=api.pick(e);if(hit)api.on.pickPart(hit.n,hit.part)});
- canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey&&api.tool==='paint'&&api.mode==='model'&&api.on.paintWheel){api.on.paintWheel(e);return}camera.distance=clamp(camera.distance*Math.exp(e.deltaY*(e.deltaMode?.03:.0011)),15,2500);settle()},{passive:false});
+ // Windows sends contextmenu after the button is released, when our own menu (or a panel, after panning) is already under the pointer.
+ let rightFrom=false;document.addEventListener('pointerdown',e=>{rightFrom=e.button===2&&e.target===canvas},true);
+ document.addEventListener('contextmenu',e=>{if(rightFrom||e.target===canvas||e.target.closest?.('#slMenu'))e.preventDefault();rightFrom=false},true);canvas.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey&&api.tool==='paint'&&api.mode==='model'&&api.on.paintWheel){api.on.paintWheel(e);return}camera.distance=clamp(camera.distance*Math.exp(e.deltaY*(e.deltaMode?.03:.0011)),15,2500);settle()},{passive:false});
  api.screen=(x,y,z)=>{const m=lens().mvp,r=canvas.getBoundingClientRect(),w=m[3]*x+m[7]*y+m[11]*z+m[15];return[r.left+((m[0]*x+m[4]*y+m[8]*z+m[12])/w+1)/2*r.width,r.top+(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w)/2*r.height]};
  return api;
 }
