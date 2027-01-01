@@ -223,6 +223,7 @@ class SlicerTests(unittest.TestCase):
         project = self.slicer.read(self.folder / 'project.json')
         self.slicer.write(self.folder / 'project.json', {**project, 'sources': project['sources'] + [{'file': '1.3mf', 'name': 'a.3mf'}, {'file': '2.3mf', 'name': 'b.3mf'}]})
         self.assertEqual(self.slicer.model(self.key)['plates'], [{}, {'1': 'S & M', '3': 'ฝา/บน'}, {}])
+        self.assertEqual(self.slicer.model(self.key)['setups'], [{}, {}, {}])
         self.run_slice(sheet=3, title='ฝา/บน'); self.finish()
         self.assertEqual(self.slicer.result(self.key)[1], 'my part plate 3 ฝา_บน.gcode.3mf')
         self.run_slice(title='alone'); self.finish()
@@ -230,6 +231,17 @@ class SlicerTests(unittest.TestCase):
         self.run_slice(sheet=1, title='ฝ' * 200); self.finish()
         self.assertLessEqual(len(self.slicer.result(self.key)[1].encode()), 150)
         with self.assertRaises(ValueError): self.run_slice(sheet=1, title=['x'])
+
+    def test_plates_bring_their_own_settings(self):
+        rows = {'plater_id': 2, 'locked': 'true', 'bed_type': 'High Temp Plate', 'print_sequence': 'by object', 'spiral_mode': 'true', 'first_layer_print_sequence': '2 1 3 '}
+        text = ''.join('<metadata key="%s" value="%s"/>' % row for row in rows.items())
+        with zipfile.ZipFile(self.folder / 'sources' / '1.3mf', 'w') as z: z.writestr('Metadata/model_settings.config', '<config><plate><metadata key="plater_id" value="1"/><metadata key="bed_type" value="Cool Plate"/></plate><plate>%s</plate></config>' % text)
+        self.assertEqual(self.slicer.plate_notes(self.folder / 'sources' / '1.3mf'), ({}, {'2': {'locked': True, 'plate': 'High Temp Plate', 'settings': {'print_sequence': 'by object', 'spiral_mode': '1'}, 'first': [2, 1, 3]}}))
+
+    def test_first_layer_order(self):
+        self.run_slice(first_layer=[])
+        for order in ([99], ['0'], 'x', [0, 0]):
+            with self.subTest(order), self.assertRaises(ValueError): self.run_slice(first_layer=order)
 
     def library_project(self, **config):
         """A project opened from a 3MF in the Model library."""
@@ -261,7 +273,11 @@ class SlicerTests(unittest.TestCase):
         self.assertEqual(self.slicer.saved_file(key, seq), (folder / 'library.3mf', 'file-1', 'old'))
         self.slicer.committed(key, 'new')
         self.assertFalse((folder / 'library.3mf').exists()); self.assertEqual(json.loads((folder / 'project.json').read_text())['library']['sha256'], 'new')
-        for changes in ({'objects': []}, {'plates': []}, {'plates': ['x']}, {'process': ['x']}, {'objects': [item(sheet=2)]}, {'objects': [item(id=9)]}, {'objects': [item(x=None)]}, {'objects': [item(colors={'1': 99})]}, {'objects': [item(matrix=[[0] * 3] * 3)]},
+        setup = {'locked': True, 'plate': 'High Temp Plate', 'settings': {'print_sequence': 'by object', 'spiral_mode': '0'}, 'first': [33, 1]}
+        self.slicer.save(key, {**data, 'plates': [{'name': '', 'setup': setup}]}, 'qidi-q2')
+        row = json.loads((folder / 'save.json').read_text())['plates'][0]
+        self.assertEqual({k: row[k] for k in ('locked', 'bed_type', 'print_sequence', 'spiral_mode', 'first')}, {'locked': True, 'bed_type': 'High Temp Plate', 'print_sequence': 'by object', 'spiral_mode': 'false', 'first': [33, 1]})
+        for changes in ({'plates': [{'setup': {'settings': {'wall_loops': '1'}}}]}, {'plates': [{'setup': {'first': ['1']}}]}, {'plates': [{'setup': 'x'}]}, {'objects': []}, {'plates': []}, {'plates': ['x']}, {'process': ['x']}, {'objects': [item(sheet=2)]}, {'objects': [item(id=9)]}, {'objects': [item(x=None)]}, {'objects': [item(colors={'1': 99})]}, {'objects': [item(matrix=[[0] * 3] * 3)]},
                         {'objects': [item(settings={'post_process': 'x'})]}, {'settings': {'post_process': 'x'}}, {'chosen': {'settings': {'machine_start_gcode': 'x'}}}, {'spools': {'1': '#000000'}}, {'spools': {'33': 'red'}}):
             with self.subTest(changes), self.assertRaises(ValueError): self.slicer.save(key, {**data, **changes}, 'qidi-q2')
 

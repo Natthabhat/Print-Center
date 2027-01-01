@@ -426,7 +426,9 @@ def save_project(job):
             old = 'Metadata/plate_%d.png' % plate['from']
             image = picture(plate['image']) if plate.get('image') else None
             if image is None and plate['from'] and old in original.namelist() and original.getinfo(old).file_size < 4 * 1024 ** 2: image = original.read(old)
-            plates.append({**plate, 'image': image})
+            first = list(dict.fromkeys(numbers[c] for c in plate.get('first', []) if c in numbers))
+            total = len(config.get('filament_colour') or []) if config else len(hexes)
+            plates.append({**plate, 'image': image, 'first': first + [n for n in range(1, total + 1) if n not in first] if len(first) > 1 else []})
         sidecar = {**data['note'], 'colors': {str(numbers[int(c)]): v for c, v in data['note'].get('colors', {}).items() if int(c) in numbers}}
         if not config: sidecar['filaments'] = hexes
         job.check()

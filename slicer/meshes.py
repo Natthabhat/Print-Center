@@ -681,7 +681,8 @@ def write_project(path, original, objects, plates, config, bed, sidecar):
         for i, plate in enumerate(plates, 1):
             if plate['image']: archive.writestr('Metadata/plate_%d.png' % i, plate['image'])
             layout.append('<plate>%s%s</plate>' % (''.join(attribute(k, v) for k, v in (
-                ('plater_id', i), ('plater_name', plate['name']), ('locked', 'false'), ('filament_map_mode', 'Auto For Flush'), *([('thumbnail_file', 'Metadata/plate_%d.png' % i)] if plate['image'] else []))), ''.join(members[i - 1])))
+                ('plater_id', i), ('plater_name', plate['name']), ('locked', 'true' if plate.get('locked') else 'false'), *((k, plate[k]) for k in ('bed_type', 'print_sequence', 'spiral_mode') if plate.get(k)),
+                *([('first_layer_print_sequence', ' '.join(map(str, plate['first'])))] if plate.get('first') else []), ('filament_map_mode', 'Auto For Flush'), *([('thumbnail_file', 'Metadata/plate_%d.png' % i)] if plate['image'] else []))), ''.join(members[i - 1])))
         archive.writestr('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?><config>%s</config>' % ''.join(layout))
         if config: archive.writestr('Metadata/project_settings.config', json.dumps(config, indent=4, ensure_ascii=False))
         archive.writestr(SIDECAR, json.dumps({'v': 1, **sidecar, 'objects': notes}))

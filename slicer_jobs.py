@@ -418,7 +418,7 @@ class Slicer:
         for plate in plates:
             title, image, old = plate.get('name') or '', plate.get('image'), plate.get('from')
             if not isinstance(title, str) or len(title) > 200: raise ValueError('Invalid plate name')
-            sheets.append({'name': self.plate_title(title), 'from': old if type(old) is int and 0 < old < 1000 else 0, 'image': image if isinstance(image, str) and len(image) < 1_400_000 else None})
+            sheets.append({'name': self.plate_title(title), 'from': old if type(old) is int and 0 < old < 1000 else 0, 'image': image if isinstance(image, str) and len(image) < 1_400_000 else None, **self.plate_setup(profile, plate.get('setup'), base)})
         spools = data.get('spools') or {}
         if not isinstance(spools, dict) or not all(k.isdecimal() and 32 < int(k) <= LAST_COLOR and re.fullmatch('#[0-9A-Fa-f]{6}', str(v)) for k, v in spools.items()): raise ValueError('Invalid object colours')
         note, chosen = {'profile': profile}, data.get('chosen') or {}
@@ -449,6 +449,21 @@ class Slicer:
                                               'changes': changes if fits else {}, 'renamed': renamed, 'note': note})
         return self.state(key)
 
+    def plate_setup(self, profile, value, base):
+        """A plate's own settings as they go into the 3MF."""
+        value, row = value or {}, {}
+        if not isinstance(value, dict): raise ValueError('Invalid plate settings')
+        own, first = value.get('settings') or {}, value.get('first') or []
+        if not isinstance(own, dict) or not set(own) <= {'print_sequence', 'spiral_mode'}: raise ValueError('Invalid plate settings')
+        self.checked(profile, 'process', own, base)
+        if not isinstance(first, list) or len(first) > LAST_COLOR or not all(type(c) is int and 1 <= c <= LAST_COLOR for c in first): raise ValueError('Invalid filament order')
+        if value.get('locked') is True: row['locked'] = True
+        if value.get('plate') in PLATES[profile]: row['bed_type'] = value['plate']
+        if own.get('print_sequence'): row['print_sequence'] = own['print_sequence']
+        if own.get('spiral_mode'): row['spiral_mode'] = 'true' if own['spiral_mode'] == '1' else 'false'
+        if first: row['first'] = first
+        return row
+
     def saved_file(self, key, seq):
         """The finished 3MF of that save and the library file it replaces: (path, library id, hash the library file had)."""
         folder = self.folder(key)
@@ -470,26 +485,38 @@ class Slicer:
         value = self.read(folder / 'model.json')
         if value is None: raise ValueError('This model is still being read')
         sources = (self.read(folder / 'project.json') or {}).get('sources', [])
-        return {**value, 'plates': [self.plate_names(folder / 'sources' / s['file']) for s in sources]}
+        plates = [self.plate_notes(folder / 'sources' / s['file']) for s in sources]
+        return {**value, 'plates': [names for names, setups in plates], 'setups': [setups for names, setups in plates]}
 
-    def plate_names(self, path):
-        """What the plates of a 3MF are called in the slicer that saved it: {plate number: name}."""
-        if path.suffix != '.3mf': return {}
+    def plate_notes(self, path):
+        """What the plates of a 3MF are called and their own settings: ({plate number: name}, {plate number: setup})."""
+        if path.suffix != '.3mf': return {}, {}
         try: known = (str(path), path.stat().st_mtime_ns)
-        except OSError: return {}
+        except OSError: return {}, {}
         if known not in self.names:
-            found = {}
+            found, setups = {}, {}
             try:
                 with zipfile.ZipFile(path) as archive:
                     name = 'Metadata/model_settings.config'
                     text = archive.read(name).decode('utf-8', 'replace') if name in archive.namelist() and archive.getinfo(name).file_size <= 32 * 1024 ** 2 else ''
                 for block in text.split('<plate>')[1:]:
-                    values = dict(re.findall(r'<metadata key="(plater_id|plater_name)" value="([^"]*)"', block.split('</plate>')[0]))
+                    values = dict(re.findall(r'<metadata key="(plater_id|plater_name|locked|bed_type|print_sequence|spiral_mode|first_layer_print_sequence)" value="([^"]*)"', block.split('</plate>')[0]))
                     title = self.plate_title(html.unescape(values.get('plater_name', '')))
-                    if title and values.get('plater_id', '').isdecimal(): found[str(int(values['plater_id']))] = title
-            except Exception: found = {}  # names are a nicety; the model still opens
+                    if not values.get('plater_id', '').isdecimal(): continue
+                    number, setup, own = str(int(values['plater_id'])), {}, {}
+                    if title: found[number] = title
+                    if values.get('locked') == 'true': setup['locked'] = True
+                    if values.get('bed_type') in PLATE_NAMES: setup['plate'] = values['bed_type']
+                    if values.get('print_sequence') in ('by layer', 'by object'): own['print_sequence'] = values['print_sequence']
+                    if values.get('spiral_mode') in ('true', '1'): own['spiral_mode'] = '1'
+                    elif values.get('spiral_mode') in ('false', '0'): own['spiral_mode'] = '0'
+                    if own: setup['settings'] = own
+                    first = [int(n) for n in values.get('first_layer_print_sequence', '').split() if n.isdecimal()][:64]
+                    if len(first) > 1: setup['first'] = first
+                    if setup: setups[number] = setup
+            except Exception: found, setups = {}, {}  # names are a nicety; the model still opens
             if len(self.names) > 200: self.names.clear()
-            self.names[known] = found
+            self.names[known] = found, setups
         return self.names[known]
 
     @staticmethod
@@ -636,6 +663,12 @@ class Slicer:
         # Filament number = printer slot, so the G-code's tools already point at the right spools.
         index = {used[0]: 0} if external else {slot: slot for slot in used}
         count = 1 if external else max(used) + 1
+        order = data.get('first_layer')
+        if order is not None:
+            if not isinstance(order, list) or not all(type(s) is int for s in order) or len(set(order)) != len(order) or not set(order) <= set(used): raise ValueError('Invalid filament order')
+            # The engine wants every filament in the list, also the ones this plate does not use.
+            front = [index[s] for s in order] + [index[s] for s in used if s not in order]
+            settings['first_layer_print_sequence'] = [str(n + 1) for n in front + [n for n in range(count) if n not in front]]
         tuned = data.get('filament_settings') or {}
         if not isinstance(tuned, dict): raise ValueError('Invalid filament settings')
         rows = []
