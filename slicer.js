@@ -27,7 +27,7 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slrow{display:flex;align-items:center;gap:8px;margin-top:7px;min-width:0}.slrow>span:first-child{color:var(--muted);flex:0 0 82px}.slrow select,.slrow input{flex:1}.slrow>.slbadge:first-child{flex:0 0 34px}
 #slicerView .slib{padding:5px;display:inline-grid;place-items:center;background:none;border-color:transparent;color:var(--muted);flex:none}#slicerView .slib:hover:not(:disabled){background:var(--c2f2f2f);color:var(--ink)}#slicerView .slib .slicon{width:16px;height:16px}.slib.changed{color:var(--orange)!important}
 .slbadge{min-width:30px;height:26px;border-radius:6px;border:1px solid var(--c555555);display:inline-grid;place-items:center;font-size:11.5px;font-weight:700;padding:0 4px;flex:none;box-sizing:border-box}
-.slcolor{display:flex;align-items:center;gap:8px;margin-top:8px}.slcolor>span.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slslots{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}#slicerView .slslots button{padding:2px;border-width:2px;border-color:transparent;background:none;line-height:0}#slicerView .slslots button[aria-pressed=true]{border-color:var(--accent)}.slslots button:disabled{opacity:.3}
+.slslots{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}#slicerView .slslots button{padding:2px;border-width:2px;border-color:transparent;background:none;line-height:0}#slicerView .slslots button[aria-pressed=true]{border-color:var(--accent)}.slslots button:disabled{opacity:.3}
 .sldot{width:14px;height:14px;border-radius:4px;border:1px solid var(--c555555);display:inline-block;flex:none}
 .slseg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}#slicerView .slseg button{border:0;border-radius:0;padding:5px 11px;font-size:12px}#slicerView .slseg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}
 .slswitch{display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:12px;cursor:pointer}
@@ -74,7 +74,7 @@ const markup=`
 <div class="slwork" id="slWork">
  <aside class="slside" aria-label="Slicing settings">
   <section class="slpanel"><h2>Printer</h2><div class="slpick"><button type="button" id="slPrinter" aria-haspopup="listbox" aria-expanded="false" aria-controls="slPrinters"></button><div class="slfloat slprinters" id="slPrinters" role="listbox" aria-label="Printer" hidden></div></div><div class="slrow" id="slPlateField"><span>Plate type</span><select id="slPlate" aria-label="Plate type"></select></div><p class="slwarn" id="slPrinterNote" hidden></p></section>
-  <section class="slpanel" id="slFilamentPanel" hidden><h2>Filament</h2><div id="slProfiles"></div><div id="slColors"></div></section>
+  <section class="slpanel" id="slFilamentPanel" hidden><h2>Filament</h2><div id="slProfiles"></div></section>
   <section class="slpanel" id="slProcessPanel" hidden><h2>Process <span class="slseg" role="group" aria-label="Settings for"><button type="button" id="slGlobal" aria-pressed="true">Global</button><button type="button" id="slObjectsTab" aria-pressed="false">Objects</button></span><span class="spacer"></span><label class="slswitch"><input type="checkbox" id="slAdvanced">Advanced</label></h2>
    <div id="slObjectList" hidden></div>
    <div class="slrow" id="slPresetRow" style="margin-top:0"><span id="slProfileLabel">Print profile</span><span class="spacer"></span><button type="button" class="slib" id="slDefault" data-icon-name="star"></button><button type="button" class="slib" id="slResetAll" title="Undo all changes to this profile" aria-label="Undo all changes to this profile" data-icon-name="reset"></button><button type="button" class="slib" id="slSavePreset" title="Save as a new profile" aria-label="Save as a new profile" data-icon-name="save"></button><button type="button" class="slib" id="slDeletePreset" title="Delete this profile" aria-label="Delete this profile" data-icon-name="trash"></button></div>
@@ -618,9 +618,6 @@ function renderFilaments(){
   const pick=el('select');pick.setAttribute('aria-label','Filament profile for '+s.label);for(const f of options.filaments)if(!s.material||f.type.toUpperCase()===s.material.toUpperCase())pick.append(el('option',{value:f.id,textContent:f.name,selected:f.id===(ui.filaments[s.id]??s.preset)}));if(!pick.options.length)pick.append(el('option',{textContent:'No profile for '+s.material}));
   pick.onchange=()=>{ui.filaments[s.id]=pick.value;delete ui.filamentSettings[s.id];commit()};const edit=el('button',{type:'button',className:'slib'+(Object.keys(ui.filamentSettings[s.id]||{}).length?' changed':''),title:'Filament settings for '+s.label},icon('pencil'));edit.setAttribute('aria-label',edit.title);edit.onclick=()=>openFilament(s);
   const row=el('div',{className:'slrow',title:s.external?'External spool':[s.vendor,s.name].filter(Boolean).join(' ')},pick,edit);row.prepend(badge(s.label,s.color));if(used.length&&!used.includes(s.id))row.style.opacity=.6;return row}));
- const colors=model&&ok_()?usedColors():[];
- $id('slColors').replaceChildren(...colors.length?[el('div',{className:'slrow'},el('span',{textContent:'Model colours → spool',style:'flex:1'}))]:[],...colors.map(c=>{const slots=slotPicker(c,colors);
-  return el('div',{className:'slcolor'},dot(c.hex),el('span',{className:'name',textContent:c.name,title:c.name}),slots)}));
 }
 const ok_=()=>ready()&&objectsByKey.size>0;
 function openFilament(s){
