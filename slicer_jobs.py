@@ -3,7 +3,7 @@
 The container has no network and sees only data/slicer. This module writes job.json there and reads back
 state.json, model.json and the finished files; everything it accepts from the browser is checked here.
 """
-import gzip, json, math, os, pathlib, re, secrets, shutil, threading, time
+import gzip, json, math, os, pathlib, re, secrets, shutil, threading, time, zipfile
 
 PRESETS = pathlib.Path(__file__).parent / 'slicer' / 'presets.json.gz'
 SETTINGS = PRESETS.with_name('settings.json.gz')
@@ -23,6 +23,14 @@ LIMITED = {**dict.fromkeys(('nozzle_temperature', 'nozzle_temperature_initial_la
            'chamber_temperature': 'chamber', 'chamber_minimal_temperature': 'chamber'}
 FILES = {'mesh': ('mesh.bin', 'application/octet-stream'), 'preview': ('preview.bin', 'application/octet-stream'), 'image': ('plate.png', 'image/png')}
 SPARE = ['#0F52BA', '#F57C00', '#43A047', '#D81B60']
+
+# How a 3MF names its printer. Only a profile made for the same printer is used in full.
+PRINTER_NAMES = {'qidi-q2': r'(?:qidi\s+)?q2', 'snapmaker-u1': r'(?:snapmaker\s+)?u1', 'bambu-x2d': r'(?:bambu lab\s+)?x2d'}
+# Basics that suit any printer, used when a 3MF was saved for another one.
+COMMON = {'layer_height', 'wall_loops', 'top_shell_layers', 'bottom_shell_layers', 'sparse_infill_density', 'sparse_infill_pattern', 'enable_support', 'support_type', 'support_threshold_angle',
+          'support_on_build_plate_only', 'brim_type', 'brim_width', 'seam_position'}
+# Names Bambu Studio and QIDI Studio use for the same choice.
+RENAMED = {'ensure_vertical_shell_thickness': {'enabled': 'ensure_all', '1': 'ensure_all', 'partial': 'ensure_moderate', '0': 'ensure_moderate', 'disabled': 'none'}, 'enable_arc_fitting': {'0': 'disabled', '1': 'enabled'}}
 
 
 def hex_color(value):
@@ -148,6 +156,9 @@ class Slicer:
         value['offline'] = offline
         value['saved'] = [p for p in self.saved() if p['profile'] == profile]
         value['ready'] = self.worker_ready()
+        default = (self.read(self.root / 'default-presets.json') or {}).get(profile)
+        value['default_preset'] = default if any(p['id'] == default for p in value['saved']) else ''
+        if default in self.raw(profile)['process']: value['default_process'] = default
         return value
 
     def worker_ready(self):
@@ -168,11 +179,67 @@ class Slicer:
             rows = [p for p in self.saved() if not (p['profile'] == profile and p['name'].lower() == name.lower())]
             if len(rows) >= MAX_PRESETS: raise ValueError('Delete a saved preset first; up to %d can be kept' % MAX_PRESETS)
             row = {'id': secrets.token_hex(8), 'profile': profile, 'name': name, 'base': base, 'settings': settings or {}}
+            replaced = {p['id'] for p in self.saved()} - {p['id'] for p in rows}
             self.write(self.root / 'saved-presets.json', [*rows, row])
+            defaults = self.read(self.root / 'default-presets.json') or {}
+            if defaults.get(profile) in replaced: self.write(self.root / 'default-presets.json', {**defaults, profile: row['id']})
         return row
 
     def delete_preset(self, key):
         with self.lock: self.write(self.root / 'saved-presets.json', [p for p in self.saved() if p['id'] != key])
+
+    def set_default(self, profile, preset):
+        """The print profile new projects start with: a saved preset or one of the printer's own."""
+        if not isinstance(preset, str) or preset not in self.raw(profile)['process'] and not any(p['id'] == preset and p['profile'] == profile for p in self.saved()): raise ValueError('Choose a print profile')
+        with self.lock: self.write(self.root / 'default-presets.json', {**(self.read(self.root / 'default-presets.json') or {}), profile: preset})
+        return {'default': preset}
+
+    # ---- print profiles inside 3MF files ----
+    def file_profiles(self, key, profile):
+        """The print profile saved in each 3MF of a project, as presets for this kind of printer."""
+        folder, rows = self.folder(key), []
+        for source in (self.read(folder / 'project.json') or {}).get('sources', []):
+            if not source['file'].endswith('.3mf'): continue
+            try: found = self.file_profile(folder / 'sources' / source['file'], profile)
+            except Exception: found = None  # a damaged profile must not stop the model from opening
+            if found: rows.append({'id': 'file:' + source['file'], 'file': source['name'], **found})
+        return rows
+
+    def file_profile(self, path, profile):
+        with zipfile.ZipFile(path) as archive:
+            name = 'Metadata/project_settings.config'
+            if name not in archive.namelist() or archive.getinfo(name).file_size > 8 * 1024 ** 2: return None
+            values = json.loads(archive.read(name))
+        first = lambda key: str((values[key][0] if isinstance(values.get(key), list) and values[key] else values.get(key)) or '')
+        if not first('layer_height'): return None
+        printer = first('printer_model') or first('printer_settings_id')
+        exact = bool(re.fullmatch(PRINTER_NAMES[profile], re.sub(r'\s*\(?0?\.\d+ nozzle\)?.*', '', printer).strip(), re.I)) and float(first('nozzle_diameter') or 0.4) == 0.4
+        page, raw, catalog = self.settings_page(profile), self.raw(profile), self.catalog(profile)
+        # Start from this printer's own preset of the same name, otherwise the closest layer height.
+        stem, height = (first('inherits_group') or first('print_settings_id')).split(' @')[0].strip().lower(), float(first('layer_height'))
+        processes = catalog['processes']
+        base = next((p['id'] for p in processes if exact and p['name'].lower() == stem), None) or min(processes, key=lambda p: (abs(p['height'] - height), p['id'] != catalog['default_process'], 'standard' not in p['name'].lower()))['id']
+        pages = {t['title']: {k for g in t['groups'] if g['title'] != 'G-code output' for line in g['lines'] for k in line['keys']} for t in page['process']}
+        keys = set().union(*pages.values())
+        if not exact: keys &= COMMON | ({k for k in first('different_settings_to_system').split(';')} & (pages['Strength'] | pages['Support']))
+        now, settings = {**page['defaults'], **page['presets']['process'][base]}, {}
+        for key in sorted(keys & set(values)):
+            if key.endswith('_filament'): continue  # filament numbers of that project, not this printer's spools
+            option, value, usual = page['options'][key], values[key], raw['process'][base].get(key)
+            if isinstance(value, list):
+                if value == usual or not value or len(set(map(str, value))) > 1: continue
+                value = value[0]
+            if value == '-1' and not key.startswith('xy_'): continue  # "automatic" in QIDI and Bambu Studio; OrcaSlicer would take it literally
+            value = RENAMED.get(key, {}).get(value, value)
+            if value == 'zig-zag' and option['type'] == 'enum' and value not in [c[0] for c in option['choices']]: value = 'rectilinear'
+            try:
+                value = self.setting(option, value)
+                self.checked(profile, 'process', {key: value}, raw['process'][base])
+            except ValueError: continue  # not something OrcaSlicer knows; its own value stays
+            try: same = self.setting(option, now[key]) == value
+            except (KeyError, ValueError): same = False
+            if not same: settings[key] = value
+        return {'name': (re.sub(r'[\x00-\x1f]', '', first('print_settings_id')).strip() or 'Profile in this file')[:80], 'printer': printer[:60], 'exact': exact, 'base': base, 'settings': settings}
 
     # ---- projects ----
     def folder(self, key):

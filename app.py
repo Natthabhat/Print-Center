@@ -692,6 +692,7 @@ def slicer_action(data):
     if action == 'remove': return SLICER.remove(key, data.get('file'))
     if action == 'cancel': return SLICER.cancel(key)
     if action == 'preset-save': return SLICER.save_preset(printer_profile(selected(data.get('printer'))), data.get('name'), data.get('base'), data.get('settings'))
+    if action == 'preset-default': return SLICER.set_default(printer_profile(selected(data.get('printer'))), data.get('preset'))
     if action == 'preset-delete': return SLICER.delete_preset(data.get('preset'))
     if action == 'slice':
         printer = selected(data.get('printer'))
@@ -1068,6 +1069,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(SLICER.options(printer_profile(printer), slots, offline))
             if path == '/api/slicer/settings':
                 return self.reply(SLICER.settings_page(printer_profile(selected(query.get('printer', [''])[0]))))
+            if path == '/api/slicer/profiles':
+                try: return self.reply({'profiles': SLICER.file_profiles(query.get('id', [''])[0], printer_profile(selected(query.get('printer', [''])[0])))})
+                except ValueError as error: return self.reply({'error': str(error)}, 404)
             if path in ('/api/slicer/project', '/api/slicer/model'):
                 try: return self.reply((SLICER.state if path.endswith('project') else SLICER.model)(query.get('id', [''])[0]))
                 except ValueError as error: return self.reply({'error': str(error)}, 404)

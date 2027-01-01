@@ -1,4 +1,4 @@
-import copy, io, json, pathlib, tempfile, time, unittest
+import copy, io, json, pathlib, tempfile, time, unittest, zipfile
 import u1_filament
 from box_control import adapt_box, box_script, mapping_script
 from slicer_jobs import Slicer, printer_slots, spare_slots
@@ -122,6 +122,45 @@ class SlicerTests(unittest.TestCase):
         self.assertEqual(self.slicer.options('qidi-q2', self.slots, False)['saved'], [])
         for name, start, settings in (('', base, {}), ('x', 'nope', {}), ('x', base, {'wall_loops': 'many'})):
             with self.subTest(name), self.assertRaises(ValueError): self.slicer.save_preset('qidi-q2', name, start, settings)
+
+    def test_default_profile(self):
+        base = self.data['process']; options = lambda p='qidi-q2': self.slicer.options(p, self.slots, False)
+        self.assertEqual(options()['default_preset'], '')
+        mine = self.slicer.save_preset('qidi-q2', 'Mine', base, {'wall_loops': '5'})
+        self.slicer.set_default('qidi-q2', mine['id'])
+        self.assertEqual(options()['default_preset'], mine['id']); self.assertEqual(options('snapmaker-u1')['default_preset'], '')
+        again = self.slicer.save_preset('qidi-q2', 'mine', base, {'wall_loops': '6'})
+        self.assertEqual(options()['default_preset'], again['id'])
+        for profile, bad in (('snapmaker-u1', again['id']), ('qidi-q2', 'nope'), ('qidi-q2', None)):
+            with self.subTest(bad), self.assertRaises(ValueError): self.slicer.set_default(profile, bad)
+        self.slicer.delete_preset(again['id']); self.assertEqual(options()['default_preset'], '')
+        draft = next(p['id'] for p in options()['processes'] if 'Draft' in p['name'])
+        self.slicer.set_default('qidi-q2', draft); self.assertEqual((options()['default_process'], options()['default_preset']), (draft, ''))
+
+    def profile_of(self, profile, config):
+        path = self.folder / 'sources' / '9.3mf'; path.parent.mkdir(exist_ok=True)
+        with zipfile.ZipFile(path, 'w') as archive:
+            if config is not None: archive.writestr('Metadata/project_settings.config', config if isinstance(config, str) else json.dumps(config))
+        return self.slicer.file_profile(path, profile)
+
+    def test_profile_inside_a_3mf(self):
+        config = {'printer_model': 'Q2', 'nozzle_diameter': ['0.4'], 'print_settings_id': 'Mine @Q2', 'inherits_group': ['0.20mm Standard @Q2', ''], 'layer_height': '0.2', 'enable_support': '1', 'sparse_infill_density': '10%',
+                  'outer_wall_speed': ['123'], 'internal_solid_infill_pattern': 'zig-zag', 'ensure_vertical_shell_thickness': 'enabled', 'raft_first_layer_expansion': '-1', 'support_filament': '3',
+                  'different_settings_to_system': ['enable_support;sparse_infill_density', ''], 'filename_format': 'x', 'post_process': ['rm'], 'wall_loops': 'many'}
+        same = self.profile_of('qidi-q2', config)
+        self.assertEqual((same['name'], same['exact'], same['base']), ('Mine @Q2', True, '0.20mm Standard @Qidi Q2'))
+        self.assertEqual(same['settings'], {'enable_support': '1', 'sparse_infill_density': '10%', 'outer_wall_speed': '123'})
+        self.slicer.save_preset('qidi-q2', same['name'], same['base'], same['settings'])
+        other = self.profile_of('snapmaker-u1', config)
+        self.assertFalse(other['exact']); self.assertIn('0.20 Standard', other['base'])
+        self.assertEqual(other['settings'], {'enable_support': '1', 'sparse_infill_density': '10%'})
+        self.assertFalse(self.profile_of('qidi-q2', {**config, 'nozzle_diameter': ['0.6']})['exact'])
+        self.assertIsNone(self.profile_of('qidi-q2', None)); self.assertIsNone(self.profile_of('qidi-q2', {}))
+
+    def test_damaged_profile_does_not_stop_a_project(self):
+        with self.assertRaises(ValueError): self.profile_of('qidi-q2', '{broken')
+        project = self.slicer.read(self.folder / 'project.json'); self.slicer.write(self.folder / 'project.json', {**project, 'sources': [{'file': '9.3mf', 'name': 'a.3mf'}]})
+        self.assertEqual(self.slicer.file_profiles(self.key, 'qidi-q2'), [])
 
     def test_external_spool_is_filament_zero(self):
         self.run_slice(colors={'1': 16, '2': 16}, filaments={'16': self.pla})

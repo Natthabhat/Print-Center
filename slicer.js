@@ -10,7 +10,7 @@ let built=false,active=false,view=null,epoch=0,project=null,model=null,options=n
 let tool='',selected=new Set(),scope='global',processForm=null,filamentForm=null,editingSlot=null,menuItem=null;
 let past=[],future=[],lastSnapshot='';
 
-const ICONS={plus:'M12 5v14M5 12h14',add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6'};
+const ICONS={star:'M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z',plus:'M12 5v14M5 12h14',add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6'};
 const icon=name=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.setAttribute('class','slicon');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',ICONS[name]);s.append(p);return s};
 
 const css=`
@@ -37,6 +37,7 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .sltip{grid-column:1/-1;margin:0 0 6px;padding:7px 9px;border-radius:7px;background:var(--c141414);color:var(--muted);font-size:12px;line-height:1.45;white-space:pre-line}
 .slitem{display:flex;align-items:center;gap:7px;padding:5px 7px;margin:0 -7px;border-radius:7px;cursor:pointer}.slitem:hover{background:var(--c141414)}.slitem[aria-selected=true]{background:var(--accent-tint)}.slitem span.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slitem.bad span.name{color:var(--bad)}.slitem small{color:var(--muted)}
 .slstage{position:relative;border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:var(--c151515);min-height:0}.slstage canvas{position:absolute;inset:0;margin:0;width:100%;height:100%;touch-action:none;display:block;outline:none}.slstage canvas.laying{cursor:crosshair}.slstage.over{outline:3px dashed var(--accent);outline-offset:-8px}
+#slPresetRow .spacer{flex:1}#slicerView #slDefault[aria-pressed=true]{color:var(--accent)}#slDefault[aria-pressed=true] .slicon{fill:currentColor}.slsource{margin-top:8px;padding:9px 10px;border:1px solid var(--edge);border-radius:8px;display:grid;gap:7px;justify-items:start}.slsource[hidden]{display:none}.slsource p{margin:0;color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}.slsource .slseg{max-width:100%}
 .slfloat{position:absolute;background:var(--panel);border:1px solid var(--edge);border-radius:10px;box-shadow:0 4px 16px #0003;z-index:2}
 .sltoolbar{top:10px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;box-sizing:border-box}#slicerView .sltoolbar button{padding:7px;background:none;border-color:transparent;flex:none}#slicerView .sltoolbar button:hover:not(:disabled){background:var(--c2f2f2f)}#slicerView .sltoolbar button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}.sltoolbar button:disabled{opacity:.35}.sltoolbar hr{border:0;border-left:1px solid var(--edge);margin:4px 3px;flex:none}
 .slgizmo{top:62px;left:10px;padding:10px 12px;display:grid;gap:7px;max-width:calc(100% - 20px);box-sizing:border-box}.slgizmo .line{display:flex;gap:6px;align-items:center}.slgizmo .line b{width:14px;text-align:center}.slgizmo input:not([type=checkbox]){width:78px}.slgizmo em{font-style:normal;color:var(--muted);width:20px;font-size:12px}.slgizmo p{margin:0;color:var(--muted);max-width:270px;line-height:1.4}
@@ -69,7 +70,8 @@ const markup=`
   <section class="slpanel" id="slFilamentPanel" hidden><h2>Filament</h2><div id="slProfiles"></div><div id="slColors"></div></section>
   <section class="slpanel" id="slProcessPanel" hidden><h2>Process <span class="slseg" role="group" aria-label="Settings for"><button type="button" id="slGlobal" aria-pressed="true">Global</button><button type="button" id="slObjectsTab" aria-pressed="false">Objects</button></span><span class="spacer"></span><label class="slswitch"><input type="checkbox" id="slAdvanced">Advanced</label></h2>
    <div id="slObjectList" hidden></div>
-   <div class="slrow" id="slPresetRow" style="margin-top:0"><select id="slProcess" aria-label="Process preset"></select><button type="button" class="slib" id="slResetAll" title="Undo all changes to this preset" aria-label="Undo all changes to this preset" data-icon-name="reset"></button><button type="button" class="slib" id="slSavePreset" title="Save as a new preset" aria-label="Save as a new preset" data-icon-name="save"></button><button type="button" class="slib" id="slDeletePreset" title="Delete this preset" aria-label="Delete this preset" data-icon-name="trash"></button></div>
+   <div class="slrow" id="slPresetRow" style="margin-top:0"><span id="slProfileLabel">Print profile</span><span class="spacer"></span><button type="button" class="slib" id="slDefault" data-icon-name="star"></button><button type="button" class="slib" id="slResetAll" title="Undo all changes to this profile" aria-label="Undo all changes to this profile" data-icon-name="reset"></button><button type="button" class="slib" id="slSavePreset" title="Save as a new profile" aria-label="Save as a new profile" data-icon-name="save"></button><button type="button" class="slib" id="slDeletePreset" title="Delete this profile" aria-label="Delete this profile" data-icon-name="trash"></button></div>
+   <select id="slProcess" aria-label="Print profile" style="width:100%;margin-top:4px"></select><div class="slsource" id="slSource" hidden></div>
    <input type="search" id="slSearch" placeholder="Search settings" aria-label="Search settings" style="width:100%;margin-top:7px">
    <div id="slProcessForm"></div></section>
  </aside>
@@ -96,7 +98,7 @@ const markup=`
  <h3>Model library</h3><div class="slfind"><input type="search" id="slOpenSearch" placeholder="Search models" aria-label="Search models"><select id="slOpenFolder" aria-label="Folder"></select></div>
  <div id="slOpenList" aria-live="polite"></div><div class="actions"><button type="button" id="slOpenClose">Cancel</button></div></dialog>
 <dialog id="slFilamentDialog" class="slfilament" aria-labelledby="slFilamentTitle"><h2 id="slFilamentTitle"></h2><div id="slFilamentForm"></div><div class="actions"><button type="button" id="slFilamentReset">Undo changes</button><button type="button" class="primary" id="slFilamentClose">Done</button></div></dialog>
-<dialog id="slPresetDialog" aria-labelledby="slPresetTitle"><h2 id="slPresetTitle">Save preset</h2><p class="notice">Keeps the current process settings so you can pick them for any model on this kind of printer.</p><input id="slPresetName" maxlength="80" aria-label="Preset name" style="width:100%"><p class="slerror" id="slPresetError" hidden></p><div class="actions"><button type="button" id="slPresetCancel">Cancel</button><button type="button" class="primary" id="slPresetSave">Save</button></div></dialog>
+<dialog id="slPresetDialog" aria-labelledby="slPresetTitle"><h2 id="slPresetTitle">Save print profile</h2><p class="notice">Keeps the current process settings so you can pick them for any model on this kind of printer.</p><input id="slPresetName" maxlength="80" aria-label="Preset name" style="width:100%"><p class="slerror" id="slPresetError" hidden></p><div class="actions"><button type="button" id="slPresetCancel">Cancel</button><button type="button" class="primary" id="slPresetSave">Save</button></div></dialog>
 <dialog id="slicerPrint" aria-labelledby="slPrintTitle"><h2 id="slPrintTitle">Start print</h2><p id="slPrintInfo" class="notice"></p><div id="slPrintSlots"></div><label class="slcheck"><input type="checkbox" id="slPrintClear">The build plate is clean and empty</label><p class="slerror" id="slPrintError" hidden></p><div class="actions"><button type="button" id="slPrintCancel">Cancel</button><button type="button" class="primary" id="slPrintStart" disabled>Start print</button></div></dialog>`;
 
 // ---- small helpers ----
@@ -118,7 +120,7 @@ const printer=()=>printerList.find(p=>p.id===ui.printer);
 const slicable=()=>printerList.filter(p=>['qidi-q2','snapmaker-u1','bambu-x2d'].includes(p.profile));
 
 // ---- state ----
-function freshUi(){return{v:2,project:null,printer:'',profile:'',items:[],next:1,known:[],at:1,sheets:1,towers:{},colors:{},filaments:{},filamentSettings:{},process:'',preset:'',settings:{},plate:'',tower:null,towerSize:null,sliced:''}}
+function freshUi(){return{v:2,rev:2,project:null,printer:'',profile:'',items:[],next:1,known:[],at:1,sheets:1,towers:{},colors:{},filaments:{},filamentSettings:{},process:'',preset:'',settings:{},plate:'',tower:null,towerSize:null,sliced:''}}
 function save(){try{localStorage.setItem(DRAFT,JSON.stringify({...ui,sliced}))}catch{}}
 const keyOf=o=>(projectState?.sources[o.source]?.file||o.source)+':'+model.objects.filter(x=>x.source===o.source).indexOf(o);
 let objectsByKey=new Map();
@@ -152,10 +154,24 @@ const fresh=()=>done()&&!!model&&!!options&&!!page&&sliced===signature();
 const snapshot=()=>JSON.stringify([ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers]);
 function commit(){const now=snapshot();if(now!==lastSnapshot){if(lastSnapshot){past.push(lastSnapshot);if(past.length>80)past.shift()}future=[];lastSnapshot=now}save();render();if(mode==='layers'&&!fresh())setMode('model')}
 function forget(){past=[];future=[];lastSnapshot=model&&options&&page?snapshot():''}
-function travel(from,to){const next=from.pop();if(!next)return;to.push(lastSnapshot);lastSnapshot=next;[ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers]=JSON.parse(next);selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));save();render();if(mode==='layers'&&!fresh())setMode('model')}
+function travel(from,to){const next=from.pop();if(!next)return;to.push(lastSnapshot);lastSnapshot=next;[ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers]=JSON.parse(next);selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));if(options&&ui.preset&&!savedPreset())useProfile(defaultId());save();render();if(mode==='layers'&&!fresh())setMode('model')}
 
 // ---- print settings ----
-const savedPreset=()=>options?.saved.find(p=>p.id===ui.preset)||null;
+// Besides the saved presets, each 3MF in the project can bring the print profile it was saved with.
+let fileProfiles={key:'',rows:[]};
+const ownPresets=()=>[...options?.saved||[],...fileProfiles.rows];
+const savedPreset=()=>ownPresets().find(p=>p.id===ui.preset)||null;
+const defaultId=()=>options.default_preset||options.default_process;
+function useProfile(id){const own=ownPresets().find(p=>p.id===id);ui.preset=own?id:'';ui.process=own?own.base:id}
+const profilesKey=()=>JSON.stringify([project,printer()?.profile,(projectState?.sources||[]).map(s=>s.file).filter(f=>f.endsWith('.3mf'))]);
+async function loadProfiles(){
+ const key=profilesKey();if(key===fileProfiles.key)return;let rows=[];
+ if(project&&JSON.parse(key)[2].length)try{rows=(await api('/api/slicer/profiles?id='+project+'&printer='+encodeURIComponent(ui.printer))).profiles}catch(e){toast('Could not read the print profile in this 3MF: '+e.message)}
+ if(key===profilesKey())fileProfiles={key,rows};
+}
+/** How many settings really differ between two profiles. */
+function differences(a,b){const value=(p,k)=>p.settings?.[k]??page.presets.process[p.base]?.[k]??page.defaults[k]??'',same=(k,x,y)=>x===y||page.options[k]?.type==='percent'&&parseFloat(x)===parseFloat(y)||x!==''&&y!==''&&!/%/.test(x+y)&&Number(x)===Number(y);
+ return[...new Set([a,b].flatMap(p=>[...Object.keys(p.settings||{}),...Object.keys(page.presets.process[p.base]||{})]))].filter(k=>page.options[k]&&!same(k,value(a,k),value(b,k))).length}
 const processBase=key=>savedPreset()?.settings[key]??page.presets.process[ui.process]?.[key]??page.defaults[key]??'';
 const processValue=key=>ui.settings[key]??processBase(key);
 const objectValue=key=>{const first=chosen()[0];return first?.settings?.[key]??processValue(key)};
@@ -284,9 +300,11 @@ function freeSpot(w,d,taken,margin,from=bedCentre()){
 }
 /** Room the print head needs around each model when they are printed one after another. */
 const oneByOne=count=>count>1&&processValue('print_sequence')==='by object'?page.machine.clearance:0;
+/** Room supports need between models: the same distances OrcaSlicer arranges with. */
+function supportGap(items){let gap=0;for(const i of items){const g=k=>i.settings?.[k]??processValue(k);if(g('enable_support')==='1')gap=Math.max(gap,g('support_type').startsWith('tree')?24:12)}return gap}
 /** Place some items without moving the others. Whatever does not fit waits beside the plate. */
 function placeItems(items,fixed,withTower){
- const apart=oneByOne(items.length+fixed.length);for(const [gap,margin] of [...apart?[[apart+1,3]]:[],[6,6],[3,2],[1,0]]){const taken=[...blockedBox(),...fixed.map(i=>boxOf(i,gap))],spots=[];if(ui.tower&&!withTower&&towerNeeded())taken.push(towerBox(gap));let failed=0;
+ const apart=oneByOne(items.length+fixed.length),room=supportGap([...items,...fixed]);for(const [gap,margin] of [...apart?[[apart+1,3]]:[],...room?[[room,room/2],[room/2+2,6]]:[],[6,6],[3,2],[1,0]]){const taken=[...blockedBox(),...fixed.map(i=>boxOf(i,gap))],spots=[];if(ui.tower&&!withTower&&towerNeeded())taken.push(towerBox(gap));let failed=0;
   for(const item of [...items].sort((a,b)=>{const p=footprint(a),q=footprint(b);return q.w*q.d-p.w*p.d})){const f=footprint(item),spot=freeSpot(f.w,f.d,taken,margin);if(!spot){failed++;spots.push([item,null]);continue}spots.push([item,spot]);taken.push([spot[0]-f.w/2-gap,spot[1]-f.d/2-gap,spot[0]+f.w/2+gap,spot[1]+f.d/2+gap])}
   let tower=null;if(withTower){const s=towerShape(),spot=freeSpot(s.w,s.d,taken,margin);if(spot)tower={x:spot[0]-s.w/2-s.dx,y:spot[1]-s.d/2-s.dy};else failed++}
   if(failed&&gap>1)continue;let beside=options.bed.y;for(const [item,spot] of spots){const f=footprint(item);if(spot)[item.x,item.y]=spot;else{item.x=options.bed.x+options.bed.width+12+f.w/2;item.y=beside+f.d/2;beside+=f.d+6}}if(withTower)ui.tower=tower||ui.tower||{x:options.bed.x+options.bed.width-60,y:options.bed.y+options.bed.depth-60};return failed}
@@ -320,7 +338,7 @@ function autoMap(){
 }
 function settle(){
  if(!ready())return;objectsByKey=new Map(model.objects.map(o=>[keyOf(o),o]));
- if(!options.processes.some(p=>p.id===ui.process))ui.process=options.default_process;if(ui.preset&&!savedPreset())ui.preset='';if(!options.plates.some(p=>p.id===ui.plate))ui.plate=options.plates[0].id;
+ if(!options.processes.some(p=>p.id===ui.process)||ui.preset&&!savedPreset())useProfile(defaultId());else if(ui.preset)ui.process=savedPreset().base;if(!options.plates.some(p=>p.id===ui.plate))ui.plate=options.plates[0].id;
  if(ui.profile&&ui.profile!==printer()?.profile&&Object.keys(ui.settings).length){ui.settings={};toast('Process changes were reset for this printer.')}ui.profile=printer()?.profile||'';
  for(const [color,slot] of Object.entries(ui.colors))if(!slotOf(slot)?.loaded)delete ui.colors[color];autoMap();
  if(ui.old){ // drafts saved before models could be placed by hand
@@ -366,10 +384,13 @@ function build(){
  // process
  $id('slGlobal').onclick=()=>setScope('global');$id('slObjectsTab').onclick=()=>setScope('objects');
  const advanced=$id('slAdvanced');advanced.checked=localStorage.getItem('slicerAdvanced')!=='0';advanced.onchange=()=>{localStorage.setItem('slicerAdvanced',advanced.checked?'1':'0');processForm?.refresh();filamentForm?.refresh()};
- $id('slProcess').onchange=()=>{const v=$id('slProcess').value,own=options.saved.find(p=>p.id===v);ui.preset=own?v:'';ui.process=own?own.base:v;for(const k of Object.keys(ui.settings))if(ui.settings[k]===processBase(k))delete ui.settings[k];commit()};
+ $id('slProcess').onchange=()=>pickProfile($id('slProcess').value);
+ const pickProfile=id=>{useProfile(id);for(const k of Object.keys(ui.settings))if(ui.settings[k]===processBase(k))delete ui.settings[k];const room=supportGap(itemsOn());if(room&&itemsOn().length>1&&crowded(itemsOn(),room/2))toast('This profile prints supports, and the models are close together. Press Arrange (A) to give them room.');commit()};
+ $id('slSource').onclick=e=>{const b=e.target.closest('button');if(b)pickProfile(b.dataset.profile)};
+ $id('slDefault').onclick=async()=>{const id=ui.preset||ui.process,name=savedPreset()?.name||options.processes.find(p=>p.id===id)?.name;try{await api('/api/slicer',{action:'preset-default',printer:ui.printer,preset:id});options.default_preset=ui.preset;if(!ui.preset)options.default_process=id;toast('New projects for this kind of printer start with “'+name+'”');render()}catch(e){toast(e.message)}};
  $id('slResetAll').onclick=()=>{if(scope==='global')ui.settings={};else for(const i of chosen())i.settings={};commit()};$id('slSearch').oninput=()=>processForm?.search($id('slSearch').value);
  $id('slSavePreset').onclick=()=>{$id('slPresetName').value=savedPreset()?.name||'';$id('slPresetError').hidden=true;$id('slPresetDialog').showModal()};$id('slPresetCancel').onclick=()=>$id('slPresetDialog').close();$id('slPresetName').onkeydown=e=>{if(e.key==='Enter')$id('slPresetSave').click()};
- $id('slPresetSave').onclick=async()=>{try{const row=await api('/api/slicer',{action:'preset-save',printer:ui.printer,name:$id('slPresetName').value,base:ui.process,settings:{...savedPreset()?.settings,...ui.settings}});options.saved=[...options.saved.filter(p=>p.name.toLowerCase()!==row.name.toLowerCase()),row];ui.preset=row.id;ui.settings={};$id('slPresetDialog').close();toast('Saved “'+row.name+'”');commit()}catch(e){$id('slPresetError').hidden=false;$id('slPresetError').textContent=e.message}};
+ $id('slPresetSave').onclick=async()=>{try{const row=await api('/api/slicer',{action:'preset-save',printer:ui.printer,name:$id('slPresetName').value,base:ui.process,settings:{...savedPreset()?.settings,...ui.settings}});options.saved=[...options.saved.filter(p=>p.name.toLowerCase()!==row.name.toLowerCase()),row];if(savedPreset()?.id===options.default_preset&&savedPreset()?.name.toLowerCase()===row.name.toLowerCase())options.default_preset=row.id;ui.preset=row.id;ui.settings={};$id('slPresetDialog').close();toast('Saved “'+row.name+'”');commit()}catch(e){$id('slPresetError').hidden=false;$id('slPresetError').textContent=e.message}};
  $id('slDeletePreset').onclick=async()=>{const p=savedPreset();if(!p||!confirm('Delete the preset “'+p.name+'”?'))return;try{await api('/api/slicer',{action:'preset-delete',preset:p.id});options.saved=options.saved.filter(x=>x!==p);ui.settings={...p.settings,...ui.settings};ui.preset='';commit()}catch(e){toast(e.message)}};
  // tools
  $id('slArrange').onclick=arrange;for(const [id,name] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slClone','clone']])$id(id).onclick=()=>setTool(tool===name?'':name);
@@ -463,7 +484,8 @@ window.showSlicer=async()=>{
  for(const id of ['homeView','detailView','settingsView','libraryView','error'])$id(id).hidden=true;$id('slicerView').hidden=false;document.body.classList.add('slicing');text('connection','Slicer');
  for(const link of document.querySelectorAll('#sidebarNav a')){if(link.id==='sidebarSlicer')link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
  const first=!active;active=true;build();if(first)window.scrollTo({top:0});
- if(!ui){ui=freshUi();try{const draft=JSON.parse(localStorage.getItem(DRAFT));if(draft?.v===2){ui={...ui,...draft,split:!draft.sheets};sliced=draft.sliced||''}else if(draft?.objects)Object.assign(ui,{project:draft.project,printer:draft.printer||'',colors:draft.colors||{},filaments:draft.filaments||{},process:draft.process||'',plate:draft.plate||'',old:{objects:draft.objects,settings:draft.settings}})}catch{}}
+ if(!ui){ui=freshUi();try{const draft=JSON.parse(localStorage.getItem(DRAFT));if(draft?.v===2){ui={...ui,...draft,split:!draft.sheets};if(!draft.rev&&!draft.preset&&!Object.keys(draft.settings||{}).length&&/^0\.20.* Standard/.test(draft.process))ui.process=''; // never chose one: take the default
+  sliced=draft.sliced||''}else if(draft?.objects)Object.assign(ui,{project:draft.project,printer:draft.printer||'',colors:draft.colors||{},filaments:draft.filaments||{},process:draft.process||'',plate:draft.plate||'',old:{objects:draft.objects,settings:draft.settings}})}catch{}}
  const id=/^#slice=([0-9a-f]{32})$/.exec(location.hash)?.[1]||null;
  if(id&&id!==ui.project){ui={...freshUi(),printer:ui.printer,project:id};sliced='';selected=new Set()}
  if(!id&&ui.project)window.history.replaceState(null,'','#slice='+ui.project);
@@ -475,9 +497,9 @@ window.showSlicer=async()=>{
 let optionsRun=0,optionsFailed=false,shownFor='';const pages=new Map();
 async function loadOptions(){
  const run=++optionsRun,wanted=ui.printer;if(!wanted)return;
- try{const profile=printer().profile,[value,layout]=await Promise.all([api('/api/slicer/options?printer='+encodeURIComponent(wanted)),pages.get(profile)||api('/api/slicer/settings?printer='+encodeURIComponent(wanted))]);if(run!==optionsRun||!active)return;pages.set(profile,layout);
+ try{const profile=printer().profile,[value,layout]=await Promise.all([api('/api/slicer/options?printer='+encodeURIComponent(wanted)),pages.get(profile)||api('/api/slicer/settings?printer='+encodeURIComponent(wanted))]);if(run!==optionsRun||!active)return;pages.set(profile,layout);await loadProfiles();if(run!==optionsRun||!active)return;
   const rebuild=page!==layout||!processForm,back=options?.offline&&!value.offline&&shownFor===wanted,same=shownFor===wanted&&!rebuild;if(back){ui.colors={};ui.filaments={};ui.filamentSettings={}}shownFor=wanted;options=value;page=layout;if(optionsFailed){optionsFailed=false;showError('')}
-  if(!options.processes.some(p=>p.id===ui.process))ui.process=options.default_process;
+  if(!options.processes.some(p=>p.id===ui.process))useProfile(defaultId());
   if(rebuild){$id('slProcessForm').replaceChildren();processForm=createForm($id('slProcessForm'),'process',{
     value:k=>scope==='objects'?objectValue(k):processValue(k),own:k=>scope==='objects'?chosen().some(i=>i.settings?.[k]!=null):ui.settings[k]!=null,rules:processRules,advanced:()=>$id('slAdvanced').checked,allowed:k=>scope==='global'||page.options[k].object,locked:()=>scope==='objects'&&!chosen().length,
     set(k,v){const set=scope==='objects'?(key,value)=>{for(const i of chosen())put(i.settings??={},key,value,processValue(key))}:(key,value)=>put(ui.settings,key,value,processBase(key));set(k,v);if(v!==null)correct(scope==='objects'?objectValue:processValue,(key,value)=>{if(scope==='global'||page.options[key].object)set(key,value)},k);commit()}});processForm.build()}
@@ -494,7 +516,7 @@ async function follow(){
   let value;try{value=await api('/api/slicer/project?id='+id);if(run===epoch&&/^Could not reach|fetch/i.test($id('slError').textContent))showError('')}catch(e){if(run!==epoch)return;if(/expired/i.test(e.message)){project=ui.project=null;model=null;sliced='';view.clear();window.history.replaceState(null,'','#slice');save();render();toast(e.message);return}showError(e.message);await new Promise(r=>setTimeout(r,3000));if(run!==epoch)return;continue}
   if(run!==epoch)return;projectState=value;const job=value.job;busyJob=['queued','running'].includes(job.state);progress(job);
   if(!busyJob){
-   if(job.state==='error'){showError(job.error);if(job.kind==='inspect'){const bad=value.sources.at(-1),left=await api('/api/slicer',{action:'remove',project:id,file:bad.file}).catch(()=>null);if(run!==epoch)return;if(left){toast('Removed '+bad.name+': '+job.error);if(left.project){showError('');continue}$id('slNew').onclick();showError(bad.name+': '+job.error);return}}}
+   if(job.state==='error'){showError(/conflict/i.test(job.error||'')?'The models, their supports or the prime tower would run into each other. Press Arrange (A) or move them further apart, then slice again.':job.error);if(job.kind==='inspect'){const bad=value.sources.at(-1),left=await api('/api/slicer',{action:'remove',project:id,file:bad.file}).catch(()=>null);if(run!==epoch)return;if(left){toast('Removed '+bad.name+': '+job.error);if(left.project){showError('');continue}$id('slNew').onclick();showError(bad.name+': '+job.error);return}}}
    if(!(job.kind==='inspect'&&job.state!=='done'))await loadModel(run);if(run!==epoch)return;
    if(job.kind==='slice'&&job.state==='done')await loadPreview(run);if(run===epoch)render();return;
   }
@@ -508,7 +530,7 @@ async function loadModel(run){
  try{const value=await api('/api/slicer/model?id='+project);if(run!==epoch)return;if(value.seq!==meshSeq){const data=await binary('/api/slicer/mesh?id='+project);if(run!==epoch)return;const before=model;model=value;meshSeq=value.seq;
    if(before)for(const c of before.colors){const now=model.colors.find(x=>x.id===c.id);if(!now||now.name!==c.name||now.hex!==c.hex)delete ui.colors[c.id]}
    view.load(model,data)}
-  if(ready()){const had=itemsOn().length;settle();const now=snapshot();if(!lastSnapshot||!had){past=[];future=[]}else if(now!==lastSnapshot)past.push(lastSnapshot);lastSnapshot=now;render();if(!had||!before_(run))view.look('fit')}save();
+  await loadProfiles();if(run!==epoch)return;if(ready()){const had=itemsOn().length;settle();const now=snapshot();if(!lastSnapshot||!had){past=[];future=[]}else if(now!==lastSnapshot)past.push(lastSnapshot);lastSnapshot=now;render();if(!had||!before_(run))view.look('fit')}save();
  }catch(e){if(run===epoch)showError(e.message)}
 }
 let fitted=0;const before_=run=>{const same=fitted===project;fitted=project;return same};
@@ -584,8 +606,14 @@ function openFilament(s){
 }
 function renderProcess(){
  const objects=scope==='objects',select=$id('slProcess'),own=savedPreset(),changed=Object.keys(ui.settings).length>0;$id('slGlobal').setAttribute('aria-pressed',String(!objects));$id('slObjectsTab').setAttribute('aria-pressed',String(objects));
- const star=changed?' *':'',group=(label,rows)=>{const g=el('optgroup',{label});g.append(...rows);return g},rows=options.processes.map(p=>el('option',{value:p.id,textContent:p.name+(!own&&p.id===ui.process?star:''),selected:!own&&p.id===ui.process}));select.replaceChildren(...options.saved.length?[group('My presets',options.saved.map(p=>el('option',{value:p.id,textContent:p.name+(p===own?star:''),selected:p===own}))),group('Printer presets',rows)]:rows);
- $id('slProcess').hidden=$id('slSavePreset').hidden=objects;$id('slDeletePreset').hidden=objects||!own;$id('slResetAll').disabled=objects?!chosen().some(i=>Object.keys(i.settings||{}).length):!changed;$id('slResetAll').classList.toggle('changed',!$id('slResetAll').disabled);$id('slPresetRow').style.justifyContent=objects?'flex-end':'';
+ const star=changed?' *':'',group=(label,rows)=>{const g=el('optgroup',{label});g.append(...rows);return g},rows=options.processes.map(p=>el('option',{value:p.id,textContent:p.name+(!own&&p.id===ui.process?star:''),selected:!own&&p.id===ui.process}));for(const o of rows)if(o.value===defaultId())o.textContent+=' (default)';
+ const mine=list=>list.map(p=>el('option',{value:p.id,textContent:p.name+(p.id===defaultId()?' (default)':'')+(p===own?star:''),selected:p===own})),files=fileProfiles.rows;
+ select.replaceChildren(...options.saved.length||files.length?[...files.length?[group('From the 3MF',mine(files))]:[],...options.saved.length?[group('My profiles',mine(options.saved))]:[],group('Printer profiles',rows)]:rows);
+ const current=ui.preset||ui.process,standard=current===defaultId(),pin=$id('slDefault');pin.hidden=$id('slProfileLabel').hidden=objects;pin.disabled=!!own?.file;pin.setAttribute('aria-pressed',String(standard));pin.title=own?.file?'Save this profile first, then you can make it the default':standard?'New projects start with this profile':'Use as the default profile';pin.setAttribute('aria-label',pin.title);
+ const source=$id('slSource');source.hidden=objects||!files.length;if(!source.hidden){
+  const seg=el('div',{className:'slseg'}),button=(id,label)=>{const b=el('button',{type:'button',textContent:label});b.dataset.profile=id;b.setAttribute('aria-pressed',String(current===id));return b};seg.setAttribute('role','group');seg.setAttribute('aria-label','Print profile to use');seg.append(button(defaultId(),'Default profile'),...files.map(f=>button(f.id,files.length>1?f.file:'3MF profile')));
+  const base=options.saved.find(p=>p.id===options.default_preset)||{base:options.default_process};source.replaceChildren(seg,...files.map(f=>{const n=differences(f,base);return el('p',{textContent:f.file+' was saved with “'+f.name+'”'+(f.exact?'':' for '+(f.printer||'another printer')+', so only basics such as supports, infill and walls are used')+'. '+(n?n+(n===1?' setting differs':' settings differ')+' from your default.':'Same settings as your default.')})}))}
+ $id('slProcess').hidden=$id('slSavePreset').hidden=objects;$id('slDeletePreset').hidden=objects||!own||!!own.file;$id('slResetAll').disabled=objects?!chosen().some(i=>Object.keys(i.settings||{}).length):!changed;$id('slResetAll').classList.toggle('changed',!$id('slResetAll').disabled);
  const list=$id('slObjectList');list.hidden=!objects;if(objects&&ok_()){
   const totals=new Map(),seen=new Map();for(const i of itemsOn())totals.set(i.key,(totals.get(i.key)||0)+1);
   const rows=itemsOn().map(i=>{const o=objectOf(i),n=(seen.get(i.key)||0)+1;seen.set(i.key,n);const row=el('div',{className:'slitem'+(trouble.get(i.n)==='out'?' bad':'')},...[...new Set(o.parts.flatMap(p=>(p.groups||[]).map(g=>g[0])))].slice(0,4).map(c=>dot(colorOf(c))),el('span',{className:'name',textContent:o.name+(totals.get(i.key)>1?' ('+n+')':''),title:o.name}));if(Object.keys(i.settings||{}).length)row.append(el('small',{textContent:Object.keys(i.settings).length+' changed'}));row.setAttribute('aria-selected',String(selected.has(i.n)));row.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)selected.has(i.n)?selected.delete(i.n):selected.add(i.n);else selected=new Set([i.n]);render()};
@@ -609,7 +637,7 @@ function renderResult(){
 }
 
 // ---- actions ----
-function newProject(){++epoch;const {printer:p,profile,process,preset,settings,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,process,preset,settings,plate,filaments,filamentSettings};project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();view.clear();setMode('model');save()}
+function newProject(){++epoch;const {printer:p,profile,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,plate,filaments,filamentSettings};if(options)useProfile(defaultId());project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();view.clear();setMode('model');save()}
 /** Show a project that just got its first or next model. The old plate stays until the new one exists. */
 function adopt(id){if(id!==project){if(project)newProject();project=ui.project=id}}
 const picker={fresh:false,run:0};
