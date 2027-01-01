@@ -16,7 +16,8 @@ PAINT_CODE = re.compile(r'[0-9A-F]+')
 PAINT_FACES = 800_000
 LAST_COLOR = 63  # 1-32 come from the files, the rest are spools picked on the page
 EXTERNAL = 16  # Qidi's external spool; it cannot be mixed with box slots
-PLATES = {'qidi-q2': ['High Temp Plate'], 'snapmaker-u1': ['Textured PEI Plate'], 'bambu-x2d': ['Textured PEI Plate', 'High Temp Plate']}
+DEFAULT_FILAMENT = {'qidi-q2': 'R3D PETG @Qidi Q2 0.4 nozzle'}
+PLATES = {'qidi-q2': ['Textured PEI Plate', 'High Temp Plate'], 'snapmaker-u1': ['Textured PEI Plate'], 'bambu-x2d': ['Textured PEI Plate', 'High Temp Plate']}
 PLATE_NAMES = {'High Temp Plate': 'Smooth PEI', 'Textured PEI Plate': 'Textured PEI'}
 SOLID_PATTERNS = {'rectilinear', 'monotonic', 'monotonicline', 'alignedrectilinear', 'concentric', 'hilbertcurve', 'archimedeanchords', 'octagramspiral', 'spiralinset', 'zig-zag'}
 # Hottest settings offered per printer; the firmware keeps its own limits as well.
@@ -145,9 +146,12 @@ class Slicer:
                 'plates': [{'id': p, 'name': PLATE_NAMES[p]} for p in PLATES[profile]]}
 
     def suggest(self, profile, slot):
-        """The preset that best matches what a slot reports: exact product, then the generic of its material."""
+        """The preset that best matches what a slot reports: exact product, our default filament, then the generic of its material."""
         rows = self.catalog(profile)['filaments']
         kind = slot['material'].upper()
+        usual = next((r for r in rows if r['id'] == DEFAULT_FILAMENT.get(profile)), None)
+        branded = slot['vendor'].lower() != 'generic' and any(r['name'].lower() == ('%s %s' % (slot['vendor'], slot['name'])).strip().lower() for r in rows)
+        if usual and not branded and kind in ('', usual['type'].upper()): return usual['id']
         rows = [r for r in rows if r['type'].upper() == kind] if kind else rows
         names = {r['name'].lower(): r['id'] for r in rows}
         base = slot['name'] or slot['material'] or 'PLA'

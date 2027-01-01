@@ -248,6 +248,16 @@ class SlicerTests(unittest.TestCase):
         self.assertEqual(self.slicer.print_name('ฝา #1/2;x', '.gcode'), 'ฝา _1_2_x.gcode')
         self.assertLessEqual(len(self.slicer.print_name('ฝ' * 200, '.gcode').encode()), 150)
 
+    def test_own_filament_is_the_default(self):
+        suggest = lambda **slot: self.slicer.suggest('qidi-q2', {'material': 'PETG', 'name': 'PETG', 'vendor': 'Generic', **slot})
+        own = 'R3D PETG @Qidi Q2 0.4 nozzle'
+        self.assertEqual(suggest(), own); self.assertEqual(suggest(material='', name='', vendor=''), own); self.assertEqual(suggest(vendor='QIDI', name='PETG Basic'), own)
+        self.assertEqual(suggest(vendor='Bambu', name='PETG'), 'Bambu PETG @Qidi Q2 0.4 nozzle')
+        self.assertEqual(suggest(material='PLA', name='PLA Rapido', vendor='QIDI'), 'Generic PLA @Qidi Q2 0.4 nozzle'); self.assertIsNone(suggest(material='PPS-CF', name='PPS-CF', vendor='QIDI'))
+        values = self.slicer.settings_page('qidi-q2')['presets']['filament'][own]
+        self.assertEqual([values[k] for k in ('nozzle_temperature', 'textured_plate_temp_initial_layer', 'textured_plate_temp', 'hot_plate_temp', 'pressure_advance', 'filament_max_volumetric_speed')], ['245', '80', '75', '45', '0.056', '21'])
+        self.assertEqual({f['vendor'] for p in ('qidi-q2', 'snapmaker-u1', 'bambu-x2d') for f in self.slicer.catalog(p)['filaments']}, {'Bambu Lab', 'Generic', 'R3D'})
+
     def test_every_slot_gets_a_matching_preset(self):
         for profile in ('qidi-q2', 'snapmaker-u1', 'bambu-x2d'):
             for kind in ('PLA', 'PETG'):
