@@ -71,7 +71,7 @@ body.slicing header{display:none}@media(max-width:900px){body.slicing header{dis
 .slspools{position:fixed;inset:auto;margin:0;padding:5px;box-sizing:border-box;min-width:190px;max-width:calc(100vw - 16px);max-height:min(320px,calc(100dvh - 16px));overflow-y:auto;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:10px;box-shadow:0 8px 25px #0006;font-size:13px}.slspools:popover-open{display:grid;gap:2px}.slspools p{margin:0;padding:7px 8px;color:var(--muted);line-height:1.4}.slspools button.slspool{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px 8px;background:none;border:1px solid transparent;border-radius:7px;font-size:13px;color:inherit}.slspools button.slspool:hover,.slspools button.slspool:focus-visible{background:var(--c2f2f2f)}.slspools button.slspool[aria-checked=true]{border-color:var(--accent);background:var(--accent-tint)}
 .sloptions{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--edge)}.sloptions:empty{display:none}.sloption{display:flex;align-items:center;justify-content:space-between;gap:10px}.sloption>span{display:grid;gap:1px;min-width:0}.sloption .slseg{flex:none}:is(#slicerPrint,#printMapping) .slseg button{border:0;border-radius:0;padding:6px 13px;font-size:12.5px;background:none}:is(#slicerPrint,#printMapping) .slseg button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}:is(#slPrintError,#fpError){margin-top:10px}:is(#slPrintError,#fpError).soft{color:var(--yellow)}:is(#slicerPrint,#printMapping) .slcheck{margin-top:16px}:is(#slicerPrint,#printMapping) .actions{justify-content:flex-end}
 @media(max-width:600px){:is(#slicerPrint,#printMapping){padding:0 14px 16px}.slsendhead{margin:0 -14px 12px;padding-left:14px}.slsendtop{grid-template-columns:1fr;gap:10px}.slsendpic{aspect-ratio:auto;height:150px}.slsendprinter{flex-wrap:wrap}.slsendprinter .card:first-child{flex:1 1 200px}.slsendprinter .card.plate{flex:1 1 100%;flex-direction:row;justify-content:space-between;align-items:center}.sloptions{grid-template-columns:1fr}:is(#slicerPrint,#printMapping) .actions{display:grid;grid-template-columns:1fr 1fr}}
-.slcheck{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
+
 .slfilament{width:min(520px,calc(100vw - 24px));max-width:none;padding:18px;box-sizing:border-box;font-size:13px}.slfilament h2{margin:0;font-size:16px;display:flex;gap:9px;align-items:center}.slfilament .formbody{height:min(58vh,520px);overflow-y:auto;padding:0 12px;margin:0 -12px}.slfilament input:not([type=checkbox]),.slfilament select{padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box}
 #slicerView .slsheets .tabs .thumb{display:none}
 @media(min-width:981px){.slstage.many .slsheets{top:10px;right:10px;bottom:10px;width:108px;max-width:none;display:grid;align-items:stretch;grid-template:auto minmax(0,1fr) auto/repeat(3,1fr);gap:5px;padding:7px 6px 5px}.slstage.many .slsheets[hidden]{display:none}.slstage.many .slsheets>span{grid-column:1/-1;margin:0 2px;font-weight:600}.slstage.many .slsheets .tabs{grid-column:1/-1;flex-direction:column;gap:4px;overflow:hidden auto;scrollbar-width:thin;overscroll-behavior:contain;margin-right:-4px;padding-right:4px}.slstage.many .slsheets>.slib{justify-self:center}
@@ -1329,14 +1329,14 @@ const sameType=(a,b)=>String(a||'').toUpperCase()===String(b||'').toUpperCase();
 function wireFilePrint(){
  if(wireFilePrint.done)return;wireFilePrint.done=true;addStyle();const box=$id('printMapping');for(const b of box.querySelectorAll('[data-icon-name]'))b.append(icon(b.dataset.iconName));
  const close=()=>{if(!file_?.busy)box.close()};$id('fpClose').onclick=$id('fpCancel').onclick=close;box.addEventListener('cancel',e=>{if(file_?.busy)e.preventDefault()});box.addEventListener('close',()=>{file_=null});
- $id('fpClear').onchange=renderFile;$id('fpRefresh').onclick=()=>checkFile();$id('fpStart').onclick=startFile;$id('fpImage').onerror=()=>{$id('fpImage').hidden=true};
+ $id('fpRefresh').onclick=()=>checkFile();$id('fpStart').onclick=startFile;$id('fpImage').onerror=()=>{$id('fpImage').hidden=true};
  $id('fpPlate').onchange=()=>{const j=file_;j.plate=+$id('fpPlate').value;usePlate(j);renderFile()};
 }
 window.openFilePrint=filename=>{
  const target=printerList.find(p=>p.id===selectedPrinter);if(!target)return;wireFilePrint();
  const j=file_={target,filename,kind:'plain',state:'',idle:false,error:'',ready:false,filaments:[],slots:[],mapping:{},external:null,options:{},timelapse:recall(target.id),busy:'',plates:[],plate:0,meta:null};
  const name=filename.split('/').pop().replace(/(\.gcode)?\.3mf$|\.(gcode|gco|g)$/i,''),image=$id('fpImage');$id('fpName').textContent=name;$id('fpName').title=filename;image.hidden=false;image.src=scoped('/api/thumbnail?filename='+encodeURIComponent(filename)+'&preview=plate-aware-2',target.id);
- $id('fpClear').checked=false;preparePrintPlate();$id('printMapping').showModal();renderFile();
+ preparePrintPlate();$id('printMapping').showModal();renderFile();
  readFileMetadata(filename,target.id).then(meta=>{if(file_!==j||!meta)return;j.meta=meta;if(j.kind==='plain'&&j.ready)j.filaments=fileFilaments(j);renderFile()});
  return checkFile();
 };
@@ -1401,7 +1401,7 @@ function renderFile(){
  $id('fpOptions').replaceChildren(...rows);
  const wrong=fixed&&j.target.profile==='snapmaker-u1'?j.filaments.filter(f=>f.type&&slot(f.id)?.material&&!sameType(slot(f.id).material,f.type)):[],problem=fileProblem(j),note=j.error||problem||(wrong.length?wrong.map(f=>'T'+(f.id+1)+' holds '+slot(f.id).material+', but this file needs '+f.type).join('. ')+'.':''),error=$id('fpError');
  error.hidden=!note||lock;error.textContent=note;error.classList.toggle('soft',!j.error&&!problem);
- $id('fpClear').disabled=$id('fpCancel').disabled=$id('fpClose').disabled=lock;const go=$id('fpStart');go.textContent=j.busy||'Print';go.disabled=lock||!j.ready||!j.idle||!!problem||!$id('fpClear').checked;
+ $id('fpCancel').disabled=$id('fpClose').disabled=lock;const go=$id('fpStart');go.textContent=j.busy||'Print';go.disabled=lock||!j.ready||!j.idle||!!problem;
 }
 async function startFile(){
  const j=file_;if(!j||$id('fpStart').disabled)return;j.error='';j.busy='Starting…';renderFile();const body={action:'start',printer:j.target.id,filename:j.filename,plate_confirmed:true};
