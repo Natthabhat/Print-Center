@@ -1,5 +1,5 @@
 import io, json, pathlib, tempfile, threading, time, unittest
-from parametric import Parametric, check_values, clean_parameters, literal
+from parametric import Parametric, check_values, clean_parameters, literal, read_hints
 
 ROWS = [
     {'name': 'width', 'type': 'number', 'initial': 10.0, 'min': 5.0, 'max': 20.0, 'step': 0.5, 'group': 'Size', 'caption': 'Width (mm)'},
@@ -26,6 +26,15 @@ class ValueTests(unittest.TestCase):
         for values in ({'width': 4}, {'width': 21}, {'width': '12'}, {'width': True}, {'width': float('nan')}, {'lid': 1}, {'label': 'much too long'}, {'label': 'a\nb'},
                        {'shape': 'star'}, {'offset': [1]}, {'offset': [1, 99]}, {'$fn': 9999}, {'other': 1}, [], None):
             with self.subTest(values), self.assertRaises(ValueError): check_values(self.parameters, values)
+
+    def test_colour_and_font_marks(self):
+        text = 'ink = "#111111"; // color\r\n  face="Kanit:style=Bold" ; // font\nnote = "x"; // color of the box\n'
+        rows = [{'name': n, 'type': 'string', 'initial': v} for n, v in (('ink', '#111111'), ('face', 'Kanit:style=Bold'), ('note', 'x'))]
+        parameters = clean_parameters(rows, read_hints(text))
+        self.assertEqual([p.get('kind') for p in parameters], ['color', 'font', None])
+        self.assertEqual(check_values(parameters, {'ink': '#aB12f0'})['ink'], '#aB12f0')
+        for value in ('red', '#111', '#1111112'):
+            with self.subTest(value), self.assertRaises(ValueError): check_values(parameters, {'ink': value})
 
     def test_text_cannot_leave_its_quotes(self):
         self.assertEqual(literal('a"; cube(1); //\\'), '"a\\"; cube(1); //\\\\"')
@@ -63,6 +72,14 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(sent, (None, 'My nice-box.stl', b'solid', 5))
         self.tools.remove(tool['id'])
         self.assertEqual(self.tools.list()['tools'], [])
+
+    def test_coloured_models_go_to_the_slicer_as_3mf(self):
+        tool = self.tools.add('sign.scad', 'cube(1);')['id']
+        made = self.tools.render(tool, {})
+        out = self.root / tool / 'out'
+        (out / (made['key'] + '.3mf')).write_bytes(b'colours')
+        (out / (made['key'] + '.json')).write_text(json.dumps({'size': [1, 2, 3], 'colored': True}))
+        self.assertEqual(self.tools.send(tool, {}, lambda *a: (a[1], a[2].read())), ('Sign.3mf', b'colours'))
 
     def test_a_file_that_does_not_build_is_not_kept(self):
         self.failure = 'This file has a mistake near line 3'

@@ -12,6 +12,11 @@ ARG OPENSCAD_SHA256=da0af79fc39b76f6e754c91b9a361d2b91658ea5af4d938e23e060368ec9
 RUN curl -fsSL -o openscad.AppImage https://github.com/openscad/openscad/releases/download/openscad-${OPENSCAD}/OpenSCAD-${OPENSCAD}-x86_64.AppImage \
  && echo "${OPENSCAD_SHA256}  openscad.AppImage" | sha256sum -c - \
  && chmod +x openscad.AppImage && ./openscad.AppImage --appimage-extract >/dev/null && mv squashfs-root openscad && rm openscad.AppImage && chmod -R a+rX openscad
+# Thai fonts from Google Fonts (Open Font License), for text in parametric models.
+ARG FONTS=d50d12f162efc7bde4ce60f64b03949c56c9f317
+COPY fonts.sha256 /opt/
+RUN mkdir fonts && cd fonts && cut -c67- ../fonts.sha256 | xargs -P 8 -I{} sh -c 'mkdir -p $(dirname {}) && curl -fsSL -o {} https://raw.githubusercontent.com/google/fonts/'${FONTS}'/ofl/{}' \
+ && sha256sum --quiet -c ../fonts.sha256 && chmod -R a+rX .
 
 FROM ubuntu:24.04 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends g++ libocct-data-exchange-dev libocct-modeling-algorithms-dev && rm -rf /var/lib/apt/lists/*
@@ -27,6 +32,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
  && locale-gen en_US.UTF-8 && rm -rf /var/lib/apt/lists/*
 COPY --from=fetch /opt/orca /opt/orca
 COPY --from=fetch /opt/openscad /opt/openscad
+COPY --from=fetch /opt/fonts /usr/share/fonts/truetype/print-center
+RUN fc-cache -f
 COPY --from=build /src/step2stl /usr/local/bin/step2stl
 WORKDIR /app
 COPY worker.py scad.py meshes.py toolpaths.py presets.json.gz ./

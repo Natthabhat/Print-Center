@@ -1098,7 +1098,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(file, mime, name)
             if path == '/api/tools':
                 return self.reply(TOOLS.list())
-            if path in ('/api/tools/item', '/api/tools/image', '/api/tools/mesh', '/api/tools/download'):
+            if path in ('/api/tools/item', '/api/tools/image', '/api/tools/mesh', '/api/tools/download', '/api/tools/colored'):
                 tool = query.get('id', [''])[0]
                 try:
                     if path.endswith('item'): return self.reply(TOOLS.public(tool, full=True))

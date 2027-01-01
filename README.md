@@ -146,7 +146,7 @@ docker compose logs --tail=100 print-center
 
 Slicing runs in a second container, `print-center-slicer` (about 2 GB, x86-64). It has no network access and sees only `data/slicer`. It downloads the official [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) release while building; `slicer/presets.json.gz` is generated from OrcaSlicer's own profiles by `slicer/make_presets.py`, and `slicer/settings.json.gz` (setting names, help, limits and tab layout) from its source code by `slicer/make_settings.py`. G-code and script settings are left out on purpose. OrcaSlicer and its profiles are licensed under AGPL-3.0. Projects are kept for 14 days, up to the 12 most recent.
 
-The same container runs [OpenSCAD](https://openscad.org/) for the Tools page, with limits on time, memory and output for each model. Tools are stored in `data/slicer/tools`. A tool must be one `.scad` file without outside libraries; for Thai text, use `font="Noto Sans Thai"`.
+The same container runs [OpenSCAD](https://openscad.org/) for the Tools page, with limits on time, memory and output for each model. Tools are stored in `data/slicer/tools`. A tool must be one `.scad` file without outside libraries; settings marked `// color` and `// font` become pickers, and colors carry over to the slicer. Thai fonts (Kanit, Sarabun, Prompt, Mitr and others, Open Font License) are downloaded from [Google Fonts](https://github.com/google/fonts) while building; `slicer/fonts.sha256` lists them.
 
 The Compose file builds the images locally; it does not pull a prebuilt Print Center image from a registry.
 

@@ -6,14 +6,21 @@ MAX_TOOLS = 100
 WAIT = 80
 KEY = re.compile(r'[0-9a-f]{32}')
 NAME = re.compile(r'[$A-Za-z_][A-Za-z0-9_]*')
-FILES = {'mesh': ('.bin', 'application/octet-stream'), 'download': ('.stl', 'model/stl')}
+FILES = {'mesh': ('.bin', 'application/octet-stream'), 'download': ('.stl', 'model/stl'), 'colored': ('.3mf', 'model/3mf')}
+FORMAT = 'v2'  # change when the container's answers change, so old ones are built again
+COLOR = re.compile(r'#[0-9A-Fa-f]{6}')
 
 
 def number(value):
     return type(value) in (int, float) and math.isfinite(value) and abs(value) <= 1e9
 
 
-def clean_parameters(rows):
+def read_hints(text):
+    """MakerWorld marks text settings with "// color" or "// font"; OpenSCAD's list leaves that out."""
+    return dict(re.findall(r'^[ \t]*([A-Za-z_]\w*)[ \t]*=[ \t]*"[^"\n]*"[ \t]*;[ \t]*//[ \t]*(color|font)[ \t]*\r?$', text, re.M))
+
+
+def clean_parameters(rows, hints={}):
     """OpenSCAD's own list of a file's settings, reduced to what the form can show."""
     result = []
     for row in rows if isinstance(rows, list) else []:
@@ -26,6 +33,7 @@ def clean_parameters(rows):
         elif kind == 'number' and number(initial): pass
         elif kind == 'string' and isinstance(initial, str):
             if type(row.get('maxLength')) is int and row['maxLength'] > 0: item['max_length'] = min(row['maxLength'], 500)
+            if hints.get(name) == 'font' or hints.get(name) == 'color' and COLOR.fullmatch(initial): item['kind'] = hints[name]
         else: continue
         if options and item['type'] in ('number', 'string'): item['options'] = options
         if item['type'] in ('number', 'vector'):
@@ -52,6 +60,7 @@ def check_values(parameters, values):
             if not isinstance(value, bool): raise ValueError(label + ' must be on or off')
         elif item['type'] == 'string':
             if not isinstance(value, str) or len(value) > item.get('max_length', 500): raise ValueError('%s can have up to %d characters' % (label, item.get('max_length', 500)))
+            if item.get('kind') == 'color' and not COLOR.fullmatch(value): raise ValueError(label + ' must be a colour')
             if any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value): raise ValueError(label + ' contains characters that cannot be used')
         else:
             rows = value if item['type'] == 'vector' else [value]
@@ -96,7 +105,9 @@ class Parametric:
         picture = folder / 'picture.webp'
         value = {'id': tool, 'title': data.get('title') or 'Tool', 'filename': data.get('filename'), 'description': data.get('description') or '', 'settings': len(data.get('parameters') or []),
                  'picture': picture.stat().st_mtime_ns // 1000 if picture.is_file() else None}
-        return {**value, 'parameters': data.get('parameters') or []} if full else value
+        if not full: return value
+        parameters = data.get('parameters') or []
+        return {**value, 'parameters': parameters, 'fonts': self.read(self.root / 'fonts.json') or [] if any(p.get('kind') == 'font' for p in parameters) else []}
 
     def list(self):
         rows = []
@@ -140,12 +151,12 @@ class Parametric:
         try:
             (folder / 'source.scad').write_bytes(raw)
             stem = re.sub(r'[\s_]+', ' ', filename[:-5]).strip(' .') or 'Tool'
-            parameters = clean_parameters(self.ask(tool, 'info').get('parameters'))
+            parameters = clean_parameters(self.ask(tool, 'info').get('parameters'), read_hints(text))
             first = re.match(r'\s*(?://+\s*(.+)|/\*+\s*([^\[\s*][^\n*]*))', text)
             description = ((first[1] or first[2]) if first else '').strip(' =-*/')[:200]
             data = {'title': stem[:1].upper() + stem[1:], 'filename': filename, 'description': description, 'hash': hashlib.sha256(raw).hexdigest(), 'parameters': parameters}
             # Built once with the file's own values: proves it works and makes the picture for the list.
-            self.ask(tool, self.key(data, check_values(parameters, {})), set=self.assignments(check_values(parameters, {})), picture=True)
+            self.ask(tool, self.key(data, check_values(parameters, {})), set=self.assignments(check_values(parameters, {})), name=data['title'], picture=True)
             self.write(folder / 'tool.json', data)
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
@@ -153,7 +164,7 @@ class Parametric:
         return self.public(tool, full=True)
 
     @staticmethod
-    def key(data, values): return hashlib.sha256((data['hash'] + json.dumps(values, sort_keys=True)).encode()).hexdigest()[:32]
+    def key(data, values): return hashlib.sha256((FORMAT + data['hash'] + json.dumps(values, sort_keys=True)).encode()).hexdigest()[:32]
 
     @staticmethod
     def assignments(values): return ['%s=%s' % (name, literal(value)) for name, value in values.items()]
@@ -163,7 +174,7 @@ class Parametric:
         data = self.read(folder / 'tool.json')
         values = check_values(data['parameters'], values)
         key = self.key(data, values)
-        return {**self.ask(tool, key, set=self.assignments(values)), 'key': key}
+        return {**self.ask(tool, key, set=self.assignments(values), name=data['title']), 'key': key}
 
     def remove(self, tool):
         shutil.rmtree(self.folder(tool))
@@ -176,10 +187,10 @@ class Parametric:
             if not isinstance(key, str) or not KEY.fullmatch(key): raise ValueError('Model not found')
             path, mime = folder / 'out' / (key + FILES[kind][0]), FILES[kind][1]
         if not path.is_file(): raise ValueError('Model not found')
-        return path, mime, self.public(tool)['title'] + '.stl' if kind == 'download' else None
+        return path, mime, self.public(tool)['title'] + FILES[kind][0] if kind in ('download', 'colored') else None
 
     def send(self, tool, values, add):
         """Hand the finished model to the slicer as a new project."""
-        key = self.render(tool, values)['key']
-        path, _, name = self.file(tool, 'download', key)
+        made = self.render(tool, values)
+        path, _, name = self.file(tool, 'colored' if made.get('colored') else 'download', made['key'])
         with path.open('rb') as source: return add(None, name, source, path.stat().st_size)
