@@ -51,6 +51,9 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slactions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}#slicerView .slactions button{padding:7px 6px}.slactions .wide{grid-column:1/-1}
 .sllayers{right:8px;top:10px;bottom:10px;width:36px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;box-sizing:border-box}.sllayers input[type=range]{writing-mode:vertical-lr;direction:rtl;flex:1;min-height:0;width:20px;accent-color:var(--accent);padding:0;margin:0}.sllayers output{font-size:10.5px;text-align:center;line-height:1.25;font-weight:600}#slicerView .sllayers button{padding:3px 5px;font-size:11px}
 .slmenu{position:fixed;z-index:30;padding:4px;display:grid;min-width:170px}#slicerView .slmenu button{background:none;border-color:transparent;text-align:left;padding:7px 10px}#slicerView .slmenu button:hover{background:var(--c2f2f2f)}
+.slstart{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#slOpenDialog{width:min(560px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:18px;font-size:13px}#slOpenDialog h2{margin:0;font-size:16px}#slOpenDialog h3{margin:18px 0 8px;font-size:13px}#slOpenDialog .notice{margin:6px 0 12px}#slOpenUpload{width:100%}.slfind{display:flex;gap:8px}.slfind input{flex:1}.slfind select{flex:0 1 170px}
+#slOpenList{height:min(42vh,340px);overflow-y:auto;margin:10px -6px 0;padding:0 6px;scrollbar-width:thin}#slOpenList>p{color:var(--muted);line-height:1.5;margin:12px 2px}#slicerView .slfile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px;background:none;border-color:transparent}#slicerView .slfile:hover:not(:disabled),#slicerView .slfile:focus-visible{background:var(--c2f2f2f)}.slfile .thumb{width:44px;height:44px;border-radius:7px;background:var(--c141414);display:grid;place-items:center;flex:none;overflow:hidden;color:var(--muted)}.slfile img{width:100%;height:100%;object-fit:contain}.slfile .who{display:grid;gap:2px;min-width:0;flex:1}.slfile .who>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slfile small{color:var(--muted);font-weight:400}#slOpenMore{width:100%;margin-top:6px}
 #slicerPrint{width:min(440px,calc(100vw - 32px))}#slicerPrint .slused{border-top:1px solid var(--edge);padding:8px 0}.slcheck{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
 .slfilament{width:min(520px,calc(100vw - 24px));max-width:none;padding:18px;box-sizing:border-box;font-size:13px}.slfilament h2{margin:0;font-size:16px;display:flex;gap:9px;align-items:center}.slfilament .formbody{height:min(58vh,520px);overflow-y:auto;padding:0 12px;margin:0 -12px}.slfilament input:not([type=checkbox]),.slfilament select{padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box}
 @media(max-width:980px){.slwork{display:flex;flex-direction:column;height:auto;min-height:0}.slstage{height:58vh;min-height:380px;order:0;overflow:visible;border-radius:12px}.slstage canvas{border-radius:12px}.slside{order:1;overflow:visible}.sltop{flex-wrap:wrap}.sltop #slName{order:-1;width:100%;flex:1 1 100%}.sltop .slgo{flex:1 1 40%}.slinfo{left:12px;bottom:52px}.slalerts{top:auto;bottom:84px}.slresult{position:static;width:auto;max-height:none;margin-top:calc(58vh + 10px)}.slwork.previewing .slstage{height:auto;min-height:0;background:none;border:0}.slwork.previewing .slstage canvas{height:58vh;background:var(--c151515)}.slwork.previewing .sllayers{bottom:auto;height:calc(58vh - 20px)}.slwork.previewing .slviews{bottom:auto;top:calc(58vh - 48px)}.slwork.previewing .slinfo{display:none}.slwork.previewing .slside{display:none}.slformtabs{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.slformtabs button{flex:none}.slstage{margin-bottom:var(--gizmo,0px)}.slgizmo{top:calc(100% + 8px);left:0;right:0;max-width:none;padding:8px 10px}}
@@ -58,7 +61,7 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 const toolButton=(id,name,label)=>`<button type="button" id="${id}" title="${label}" aria-label="${label}" data-icon-name="${name}"></button>`;
 const markup=`
 <div class="sltop"><div class="sltabs" role="tablist"><button type="button" role="tab" id="slModel" aria-selected="true">Prepare</button><button type="button" role="tab" id="slLayers" aria-selected="false">Preview</button></div>
- <input id="slName" maxlength="120" aria-label="Project name" hidden><span class="spacer"></span><button id="slNew" type="button" hidden>New project</button><button type="button" id="slGo" class="primary slgo">Slice plate</button><button type="button" id="slPrint" class="slgo">Print plate</button></div>
+ <input id="slName" maxlength="120" aria-label="Project name" hidden><span class="spacer"></span><button id="slOpen" type="button">Open…</button><button id="slNew" type="button" hidden>New project</button><button type="button" id="slGo" class="primary slgo">Slice plate</button><button type="button" id="slPrint" class="slgo">Print plate</button></div>
 <div class="slwork" id="slWork">
  <aside class="slside" aria-label="Slicing settings">
   <section class="slpanel"><h2>Printer</h2><div class="slpick"><button type="button" id="slPrinter" aria-haspopup="listbox" aria-expanded="false" aria-controls="slPrinters"></button><div class="slfloat slprinters" id="slPrinters" role="listbox" aria-label="Printer" hidden></div></div><div class="slrow" id="slPlateField"><span>Plate type</span><select id="slPlate" aria-label="Plate type"></select></div><p class="slwarn" id="slPrinterNote" hidden></p></section>
@@ -73,7 +76,7 @@ const markup=`
   <div class="slfloat sltoolbar" id="slToolbar" role="toolbar" aria-label="Plate tools">${toolButton('slAdd','add','Add model')}${toolButton('slArrange','arrange','Arrange all (A)')}<hr>${toolButton('slMove','move','Move (M)')}${toolButton('slRotate','rotate','Rotate (R)')}${toolButton('slScale','scale','Scale (S)')}${toolButton('slLay','lay','Lay on face (F)')}<hr>${toolButton('slClone','clone','Clone (Ctrl+D)')}${toolButton('slDelete','trash','Delete (Del)')}<hr>${toolButton('slUndo','undo','Undo (Ctrl+Z)')}${toolButton('slRedo','redo','Redo (Ctrl+Y)')}</div>
   <div class="slfloat slgizmo" id="slGizmo" hidden></div>
   <div class="slalerts" id="slAlerts" role="status"></div>
-  <div class="sldrop" id="slDrop"><button type="button" class="primary" id="slChoose">＋ Add model</button><p>Drop files here, or pick a model from your <a href="#library">Model library</a>. STL, OBJ, STEP and 3MF, up to 200 MB. Colours painted in OrcaSlicer, Bambu Studio or PrusaSlicer are kept.</p></div>
+  <div class="sldrop" id="slDrop"><div class="slstart"><button type="button" class="primary" id="slChoose">Upload from this device</button><button type="button" id="slBrowse">Open from Model library</button></div><p>You can also drop files here. 3MF, STL, OBJ and STEP, up to 200 MB. Colours painted in OrcaSlicer, Bambu Studio or PrusaSlicer are kept.</p></div>
   <div class="slfloat slviews" role="group" aria-label="View"><button type="button" data-view="fit">Fit</button><button type="button" data-view="top">Top</button><button type="button" data-view="front">Front</button><button type="button" data-view="right">Right</button></div>
   <p class="slinfo" id="slHint"></p>
   <div class="slfloat slprogress" id="slProgress" hidden role="status"><progress id="slBarValue" max="100" value="0"></progress><div><span id="slMessage"></span><button type="button" id="slCancel">Cancel</button></div></div>
@@ -86,6 +89,10 @@ const markup=`
 </div>
 <div class="slfloat slmenu" id="slMenu" role="menu" hidden></div>
 <input id="slFile" type="file" accept="${ACCEPT}" multiple hidden>
+<dialog id="slOpenDialog" aria-labelledby="slOpenTitle"><h2 id="slOpenTitle"></h2><p class="notice" id="slOpenNote"></p>
+ <button type="button" class="primary" id="slOpenUpload">Upload from this device</button>
+ <h3>Model library</h3><div class="slfind"><input type="search" id="slOpenSearch" placeholder="Search models" aria-label="Search models"><select id="slOpenFolder" aria-label="Folder"></select></div>
+ <div id="slOpenList" aria-live="polite"></div><div class="actions"><button type="button" id="slOpenClose">Cancel</button></div></dialog>
 <dialog id="slFilamentDialog" class="slfilament" aria-labelledby="slFilamentTitle"><h2 id="slFilamentTitle"></h2><div id="slFilamentForm"></div><div class="actions"><button type="button" id="slFilamentReset">Undo changes</button><button type="button" class="primary" id="slFilamentClose">Done</button></div></dialog>
 <dialog id="slPresetDialog" aria-labelledby="slPresetTitle"><h2 id="slPresetTitle">Save preset</h2><p class="notice">Keeps the current process settings so you can pick them for any model on this kind of printer.</p><input id="slPresetName" maxlength="80" aria-label="Preset name" style="width:100%"><p class="slerror" id="slPresetError" hidden></p><div class="actions"><button type="button" id="slPresetCancel">Cancel</button><button type="button" class="primary" id="slPresetSave">Save</button></div></dialog>
 <dialog id="slicerPrint" aria-labelledby="slPrintTitle"><h2 id="slPrintTitle">Start print</h2><p id="slPrintInfo" class="notice"></p><div id="slPrintSlots"></div><label class="slcheck"><input type="checkbox" id="slPrintClear">The build plate is clean and empty</label><p class="slerror" id="slPrintError" hidden></p><div class="actions"><button type="button" id="slPrintCancel">Cancel</button><button type="button" class="primary" id="slPrintStart" disabled>Start print</button></div></dialog>`;
@@ -323,10 +330,13 @@ function placeTower(){const s=towerShape(),spot=freeSpot(s.w,s.d,[...blockedBox(
 function build(){
  if(built)return;built=true;document.head.append(el('style',{textContent:css}));$id('slicerView').innerHTML=markup;for(const b of $id('slicerView').querySelectorAll('[data-icon-name]'))b.append(icon(b.dataset.iconName));
  view=createViewer($id('slCanvas'));
- const choose=()=>{if(!uploading&&!busyJob)$id('slFile').click()};
- $id('slChoose').onclick=choose;$id('slAdd').onclick=choose;$id('slFile').onchange=()=>{const files=[...$id('slFile').files];$id('slFile').value='';addFiles(files)};
+ let pickFresh=false;const choose=fresh=>{if(!uploading&&!busyJob){pickFresh=fresh;$id('slFile').click()}};
+ $id('slChoose').onclick=()=>choose(false);$id('slBrowse').onclick=()=>openPicker(false);$id('slAdd').onclick=()=>openPicker(false);$id('slOpen').onclick=()=>openPicker(true);
+ $id('slFile').onchange=()=>{const files=[...$id('slFile').files];$id('slFile').value='';if(files.length){$id('slOpenDialog').close();addFiles(files,pickFresh)}};
+ $id('slOpenUpload').onclick=()=>choose(picker.fresh);$id('slOpenClose').onclick=()=>$id('slOpenDialog').close();$id('slOpenFolder').onchange=()=>listSources();
+ let typing;$id('slOpenSearch').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>listSources(),250)};
  const stage=$id('slStage');stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('over')});stage.addEventListener('dragleave',()=>stage.classList.remove('over'));stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');addFiles([...e.dataTransfer.files])});
- $id('slNew').onclick=()=>{++epoch;const {printer:p,profile,process,preset,settings,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,process,preset,settings,plate,filaments,filamentSettings};project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();view.clear();setMode('model');save();if(location.hash==='#slice')render();else location.hash='slice'};
+ $id('slNew').onclick=()=>{newProject();if(location.hash==='#slice')render();else location.hash='slice'};
  $id('slPrinter').onclick=()=>openPrinters($id('slPrinters').hidden);
  $id('slPrinters').parentElement.onkeydown=e=>{const list=$id('slPrinters'),rows=[...list.children],now=rows.indexOf(document.activeElement);if(e.key==='Escape'&&!list.hidden){openPrinters(false);$id('slPrinter').focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden){if(!$id('slPrinter').disabled)openPrinters(true)}else rows[(now+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus()}else if(e.key==='Tab')openPrinters(false)};
  $id('slPlate').onchange=()=>{ui.plate=$id('slPlate').value;commit()};
@@ -516,7 +526,7 @@ function scene(){
 function render(){
  if(!active)return;const has=!!model,ok=ready();
  renderPrinters();
- $id('slDrop').hidden=has||!!project||uploading;$id('slNew').hidden=!project;const name=$id('slName');name.hidden=!project||!projectState;if(document.activeElement!==name&&projectState)name.value=projectState.name;
+ $id('slDrop').hidden=has||!!project||uploading;$id('slNew').hidden=!project;$id('slOpen').disabled=uploading||busyJob;const name=$id('slName');name.hidden=!project||!projectState;if(document.activeElement!==name&&projectState)name.value=projectState.name;
  $id('slFilamentPanel').hidden=!options;$id('slProcessPanel').hidden=!options||!page;
  const note=$id('slPrinterNote');note.hidden=!!options&&!options.offline&&options.ready;note.textContent=!options?'Reading the printer’s filaments…':!options.ready?'The slicing service is not running on the server.':'This printer is offline, so its spools are unknown. You can still slice and download; pick each material below.';
  if(options){const plate=$id('slPlate');plate.replaceChildren(...options.plates.map(p=>el('option',{value:p.id,textContent:p.name,selected:p.id===ui.plate})));plate.disabled=options.plates.length<2;renderFilaments();renderProcess()}else $id('slPlate').replaceChildren();
@@ -564,17 +574,45 @@ function renderResult(){
 }
 
 // ---- actions ----
-async function addFiles(files){
+function newProject(){++epoch;const {printer:p,profile,process,preset,settings,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,process,preset,settings,plate,filaments,filamentSettings};project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();view.clear();setMode('model');save()}
+/** Show a project that just got its first or next model. The old plate stays until the new one exists. */
+function adopt(id){if(id!==project){if(project)newProject();project=ui.project=id}}
+const picker={fresh:false,run:0};
+/** fresh: open as a new project. Otherwise the model joins the current plate. */
+function openPicker(fresh){
+ if(uploading||busyJob)return;picker.fresh=fresh&&!!project;$id('slOpenTitle').textContent=project&&!fresh?'Add to this plate':'Open a model';
+ $id('slOpenNote').textContent=(picker.fresh?'Opens as a new project in place of the current plate. ':'')+'3MF, STL, OBJ and STEP, up to 200 MB.';$id('slOpenSearch').value='';$id('slOpenFolder').replaceChildren(el('option',{value:'all',textContent:'All folders'}));$id('slOpenDialog').showModal();listSources();
+}
+async function listSources(offset=0){
+ const run=++picker.run,list=$id('slOpenList'),q=$id('slOpenSearch').value.trim(),folder=$id('slOpenFolder').value;if(!offset)list.replaceChildren(el('p',{textContent:'Loading…'}));
+ let value;try{value=await api('/api/library/sources?'+new URLSearchParams({q,folder,offset}))}catch(e){if(run===picker.run)list.replaceChildren(el('p',{textContent:'Could not read the Model library: '+e.message}));return}
+ if(run!==picker.run)return;if(!offset)list.replaceChildren();else $id('slOpenMore')?.remove();
+ const select=$id('slOpenFolder');select.replaceChildren(...[['all','All folders'],['unfiled','Unfiled'],...value.folders.map(f=>[f.id,f.name])].map(([id,name])=>el('option',{value:id,textContent:name})));select.value=folder;
+ for(const f of value.files){const thumb=el('span',{className:'thumb'},icon('add')),img=el('img',{alt:'',loading:'lazy',src:'/api/library/preview?id='+encodeURIComponent(f.id)});img.onload=()=>thumb.replaceChildren(img);if(/\.3mf$/i.test(f.filename))thumb.append(img);img.onerror=()=>img.remove();
+  const row=el('button',{type:'button',className:'slfile',title:f.filename},thumb,el('span',{className:'who'},el('b',{textContent:f.filename}),el('small',{textContent:[f.title,f.folder,f.bytes<1e6?Math.ceil(f.bytes/1e3)+' KB':(f.bytes/1e6).toFixed(1)+' MB'].filter(Boolean).join(' · ')})));row.onclick=()=>openSource(f);list.append(row)}
+ if(value.has_more){const more=el('button',{type:'button',id:'slOpenMore',textContent:'Show more'});more.onclick=()=>{more.disabled=true;listSources(offset+value.files.length)};list.append(more)}
+ if(!value.total)list.append(el('p',{textContent:q||folder!=='all'?'No 3D models match.':'No 3D models in the library yet.'}));
+ if(value.sliced&&!value.has_more)list.append(el('p',{textContent:(value.sliced===1?'1 file is':value.sliced+' files are')+' not listed: already sliced, with no 3D model inside. Sliced files print from the Model library page.'}));
+}
+async function openSource(file){
+ if(uploading||busyJob)return;const fresh=picker.fresh;$id('slOpenDialog').close();uploading=true;++epoch;showError('');render();$id('slProgress').hidden=false;$id('slCancel').hidden=true;$id('slMessage').textContent='Opening '+file.filename;$id('slBarValue').value=0;
+ try{adopt((await api('/api/slicer',{action:'open',project:fresh?null:project,file:file.id})).project)}catch(e){showError(e.message);toast(e.message)}
+ uploaded();
+}
+function uploaded(){uploading=false;$id('slProgress').hidden=true;save();if(project){window.history.replaceState(null,'','#slice='+project);if(active)follow()}else render()}
+async function addFiles(files,fresh=false){
+ files=files.filter(f=>{const sliced=/\.gcode\.3mf$/i.test(f.name);if(sliced)showError(f.name+' is already sliced and has no 3D model in it. Open the project 3MF saved from your slicer instead.');return !sliced});
  files=files.filter(f=>/\.(stl|obj|step|stp|3mf)$/i.test(f.name)||(toast(f.name+' is not a 3D model. Use STL, OBJ, STEP or 3MF.'),false));if(!files.length||uploading)return;
  uploading=true;++epoch;showError('');render();
+ let target=fresh?null:project;
  try{for(const file of files){if(!file.size||file.size>LIMIT)throw Error(file.name+' must be between 1 byte and 200 MB');
    const label=()=>{$id('slProgress').hidden=false;$id('slCancel').hidden=true;$id('slMessage').textContent='Uploading '+file.name};label();$id('slBarValue').value=0;
-   const job=await api('/api/upload/start',{slicer:true,project,filename:file.name,size:file.size});
+   const job=await api('/api/upload/start',{slicer:true,project:target,filename:file.name,size:file.size});
    for(let offset=0;offset<file.size;){const size=Math.min(job.chunk,file.size-offset);for(let attempt=1;;attempt++){try{await uploadChunk(job.upload,file,offset,size,n=>{$id('slBarValue').value=Math.round((offset+n)/file.size*100)});break}catch(e){if(!e.retry||attempt>=5)throw e;await new Promise(r=>setTimeout(r,2000*2**(attempt-1)))}}offset+=size}
    let result=await api('/api/upload/finish',{upload:job.upload});while(result.state==='saving'){await new Promise(r=>setTimeout(r,300));result=await api('/api/upload/status?upload='+job.upload)}
-   if(result.state!=='done')throw Error(result.error||'Could not read '+file.name);project=ui.project=result.result.project}
+   if(result.state!=='done')throw Error(result.error||'Could not read '+file.name);target=result.result.project;adopt(target)}
  }catch(e){showError(e.message);toast(e.message)}
- uploading=false;$id('slProgress').hidden=true;save();if(project){window.history.replaceState(null,'','#slice='+project);if(active)follow()}else render();
+ uploaded();
 }
 async function removeSource(source){try{const value=await api('/api/slicer',{action:'remove',project,file:source.file});if(value.project){ui.known=ui.known.filter(k=>!k.startsWith(source.file+':'));sliced='';setMode('model');follow()}else $id('slNew').onclick()}catch(e){toast(e.message)}}
 async function startSlice(){

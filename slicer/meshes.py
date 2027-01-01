@@ -371,7 +371,10 @@ def read_3mf(path):
                     obj['parts'].append({'name': (block.get('name') or raw['name'] or obj['name'])[:80], 'color': color, 'subtype': subtype,
                                          'v': v[used], 'f': compact.reshape(-1, 3).astype(np.uint32), 'paint': paint})
             if any(p['subtype'] == 'normal_part' for p in obj['parts']): objects.append(obj)
-        if not objects: raise ModelError('This 3MF has no printable model in it')
+        if not objects:
+            if any(re.fullmatch(r'Metadata/plate_\d+\.gcode', n) for n in archive.namelist()):
+                raise ModelError('This 3MF is already sliced and has no 3D model in it. Open the project 3MF saved from your slicer instead.')
+            raise ModelError('This 3MF has no printable model in it')
         known = bool(filaments or palette or settings)
         colors = {i + 1: c for i, c in enumerate(filaments)}
         colors.update({key: value for value, key in palette.items()})

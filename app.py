@@ -1051,6 +1051,8 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError as error: return self.reply({'error': str(error)}, 404)
             if path == '/api/library':
                 return self.reply(LIBRARY.list(query.get('q',[''])[0],query.get('archived',['0'])[0]=='1',query.get('favorites',['0'])[0]=='1',query.get('offset',['0'])[0],query.get('folder',['all'])[0]))
+            if path == '/api/library/sources':
+                return self.reply(LIBRARY.sources(query.get('q',[''])[0],query.get('folder',['all'])[0],query.get('offset',['0'])[0]))
             if path == '/api/library/preview':
                 return self.reply(LIBRARY.preview(query.get('id',[''])[0]),kind='image/webp')
             if path == '/api/library/file':

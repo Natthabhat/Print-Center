@@ -93,6 +93,18 @@ class ModelLibrary:
             for row in rows:
                 item=self.row(row);item['files']=[self.row(f) for f in db.execute('SELECT * FROM library_files WHERE model_id=%s AND deleted=false ORDER BY created_at,id',(row['id'],)).fetchall()];results.append(item)
         return {'models':results,'total':total,'offset':offset,'has_more':offset+len(results)<total,'storage':'PostgreSQL','folders':self.folders(),'total_files':total_files,'unfiled_files':unfiled}
+    def sources(self,query='',folder='all',offset=0):
+        """Files the slicer can open, newest first. Sliced exports hold G-code but no 3D model."""
+        query=str(query).strip()[:200];offset=max(0,min(int(offset),1000000))
+        where="m.archived=false AND f.deleted=false AND (strpos(lower(f.filename),lower(%s))>0 OR strpos(lower(m.title),lower(%s))>0)"
+        args=(query,query)
+        if folder=='unfiled':where+=' AND m.folder_id IS NULL'
+        elif folder!='all':where+=' AND m.folder_id=%s';args+=(identifier(folder),)
+        opens="(f.filename ~* '[.](stl|obj|step|stp|3mf)$' AND f.filename !~* '[.]gcode[.]3mf$')"
+        with self.db() as db:
+            count=db.execute('SELECT count(*) FILTER (WHERE '+opens+') AS total,count(*) FILTER (WHERE NOT '+opens+') AS sliced FROM library_files f JOIN library_models m ON m.id=f.model_id WHERE '+where,args).fetchone()
+            rows=db.execute('SELECT f.id,f.filename,f.bytes,m.title,d.name AS folder FROM library_files f JOIN library_models m ON m.id=f.model_id LEFT JOIN library_folders d ON d.id=m.folder_id WHERE '+where+' AND '+opens+' ORDER BY f.created_at DESC,f.id LIMIT 40 OFFSET %s',args+(offset,)).fetchall()
+        return {'files':[self.row(r) for r in rows],'total':count['total'],'sliced':count['sliced'],'has_more':offset+len(rows)<count['total'],'folders':self.folders()}
     def create(self,data):
         title,notes,tags,profile=fields(data);key=str(uuid.uuid4())
         with self.db() as db:

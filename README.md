@@ -11,7 +11,7 @@ It runs on an Ubuntu server that can reach your printers over the local network.
 - **Monitor your print room:** see each printer's connection state, camera, active job, progress, and layers.
 - **Control a printer:** change heater targets, home and jog axes, extrude or retract filament, adjust print tuning, and control supported fans and outputs.
 - **Manage print jobs:** browse files in grid or detail view, upload sliced files, inspect previews and estimates, and start prints.
-- **Slice models:** add STL, OBJ, STEP or 3MF files, map their colors to the spools loaded in a Qidi Q2, Snapmaker U1 or Bambu Lab X2D, arrange them on a 3D plate, change OrcaSlicer's process and filament settings, preview the layers, then send or print.
+- **Slice models:** open 3MF, STL, OBJ or STEP files from the Model library or your own device, map their colors to the spools loaded in a Qidi Q2, Snapmaker U1 or Bambu Lab X2D, arrange them on a 3D plate, change OrcaSlicer's process and filament settings, preview the layers, then send or print.
 - **Choose filament:** configure a supported Qidi multimaterial box and map a print's colors to loaded slots.
 - **Review activity:** see printer statistics, print history, and console logs.
 - **Record timelapses:** select recording before a print, then play or download the rendered MP4 from the printer files panel.
