@@ -17,5 +17,5 @@ COPY frame_cache.py ./
 
 COPY upload_jobs.py u1_filament.py web_assets.py push.py line_notify.py sw.js manifest.webmanifest ./
 COPY icons ./icons
-COPY slicer_jobs.py slicer.js ./
+COPY slicer_jobs.py slicer.js parametric.py tools.js ./
 COPY slicer/presets.json.gz slicer/settings.json.gz ./slicer/

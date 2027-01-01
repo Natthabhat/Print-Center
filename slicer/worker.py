@@ -8,6 +8,7 @@ import base64, gzip, io, json, os, pathlib, re, shutil, signal, subprocess, sys,
 import numpy as np
 
 import meshes
+import scad
 from meshes import ModelError
 from toolpaths import write_preview
 
@@ -321,6 +322,7 @@ def heartbeat():
 
 def main():
     threading.Thread(target=heartbeat, daemon=True).start()
+    scad.start(ROOT / 'tools')  # its own threads, so a long slice does not hold up the parametric editor
     print('Slicer ready', flush=True)
     while True:
         try: rows = pending()

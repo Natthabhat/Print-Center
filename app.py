@@ -22,6 +22,7 @@ from bambu_files import BambuFiles
 from camera_monitor import SnapmakerCamera
 from box_control import adapt_box, parse_catalog, box_script, plate_filaments, mapping_script, start_options, start_settings
 from slicer_jobs import Slicer, printer_slots, spare_slots
+from parametric import Parametric
 import json, os, pathlib, secrets, urllib.request, urllib.parse, urllib.error, threading, ipaddress, time, posixpath, zipfile, io, re, math
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -675,6 +676,7 @@ IMAGE_KINDS = {'.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
 PRINTER_MODELS = ('qidi-q2.webp', 'snapmaker-u1-small.webp', 'bambu-x2d-default.webp')
 UPLOADS = UploadJobs(CONFIG.parent/'uploads', UPLOAD_LIMIT)
 SLICER = Slicer(CONFIG.parent)
+TOOLS = Parametric(SLICER.root / 'tools', SLICER.worker_ready)
 
 def slicer_slots(printer):
     """(slots, offline) for the printer's loaded filaments."""
@@ -685,6 +687,14 @@ def slicer_slots(printer):
     status = adapt_box(status or {})
     slots = [] if error else printer_slots(profile, status, u1_filament.slots(status) if profile == 'snapmaker-u1' else ())
     return (slots, False) if slots else (spare_slots(), True)
+
+def tools_action(data):
+    action, tool = data.get('action'), data.get('tool')
+    if action == 'add': return TOOLS.add(data.get('filename'), data.get('text'))
+    if action == 'render': return TOOLS.render(tool, data.get('values'))
+    if action == 'slice': return TOOLS.send(tool, data.get('values'), SLICER.add)
+    if action == 'remove': return TOOLS.remove(tool)
+    raise ValueError('Unknown tool action')
 
 def slicer_action(data):
     action, key = data.get('action'), data.get('project')
@@ -1086,7 +1096,16 @@ class Handler(BaseHTTPRequestHandler):
                     else: (file, mime), name = SLICER.file(query.get('id', [''])[0], path.rpartition('/')[2]), None
                 except ValueError as error: return self.reply({'error': str(error)}, 404)
                 return self.send_file(file, mime, name)
-            if path in ('/library.js', '/app.js', '/slicer.js'):
+            if path == '/api/tools':
+                return self.reply(TOOLS.list())
+            if path in ('/api/tools/item', '/api/tools/image', '/api/tools/mesh', '/api/tools/download'):
+                tool = query.get('id', [''])[0]
+                try:
+                    if path.endswith('item'): return self.reply(TOOLS.public(tool, full=True))
+                    file, mime, name = TOOLS.file(tool, path.rpartition('/')[2], query.get('key', [''])[0])
+                except ValueError as error: return self.reply({'error': str(error)}, 404)
+                return self.send_file(file, mime, name)
+            if path in ('/library.js', '/app.js', '/slicer.js', '/tools.js'):
                 return self.send_static(ROOT/path[1:], 'text/javascript; charset=utf-8', YEAR if 'v' in query else REVALIDATE)
             if path.startswith('/printer-photos/'):
                 name = path.removeprefix('/printer-photos/')
@@ -1231,7 +1250,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authenticated():
             return
         path = urllib.parse.urlsplit(self.path).path
-        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line', '/api/slicer'):
+        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line', '/api/slicer', '/api/tools'):
             return self.reply({'error': 'Not found'}, 404)
         if not self.host_ok() or self.headers.get('X-Control-Token') != TOKEN:
             return self.reply({'error': 'Refresh this dashboard before using controls'}, 403)
@@ -1288,6 +1307,11 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict): raise ValueError('Invalid slicing request')
                 return self.reply(slicer_action(data))
+            if path == '/api/tools':
+                if not 0 < length <= 3 * 1024 * 1024: raise ValueError('OpenSCAD files can be up to 1 MB')
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict): raise ValueError('Invalid tool request')
+                return self.reply(tools_action(data))
             if path == '/api/library/upload':
                 self.close_connection=True;self.connection.settimeout(120)
                 query=urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)

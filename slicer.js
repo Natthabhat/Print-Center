@@ -770,7 +770,7 @@ async function startPrint(){
 // ---- 3D view (WebGL 2, drawn only when something changes) ----
 function createViewer(canvas){
  const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});
- const api={mode:'model',shift:0,colorBy:'feature',first:0,limit:0,hidden:0,shares:[],tool:'',selected:new Set(),on:{},colorOf:()=>NEUTRAL,draw(){},clear(){geometry=new Map()},look(){},load,setScene(){},loadPaths(){},foot};
+ const api={mode:'model',lift:8,side:40,shift:0,colorBy:'feature',first:0,limit:0,hidden:0,shares:[],tool:'',selected:new Set(),on:{},colorOf:()=>NEUTRAL,draw(){},clear(){geometry=new Map()},look(){},load,setScene(){},loadPaths(){},foot};
  let geometry=new Map(),placed=[],tower=null,bed={x:0,y:0,width:270,depth:270,height:256,exclude:[]},paths=null,bedKey='',frame=0,moving=false,settling=0;
  const camera={yaw:-.5,pitch:.75,distance:520,target:[135,135,10]},feet=new Map();
  const rays=Array.from({length:200},(_,i)=>{const z=1-2*(i+.5)/200,r=Math.sqrt(1-z*z),a=i*2.399963;return[r*Math.cos(a),r*Math.sin(a),z]});
@@ -823,7 +823,7 @@ function createViewer(canvas){
   gl.bindVertexArray(null)}
  api.draw=()=>{if(!frame)frame=requestAnimationFrame(paint)};
  api.clear=()=>{geometry=new Map();placed=[];tower=null;paths=null;api.mode='model';gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.bufferData(gl.ARRAY_BUFFER,1,gl.STATIC_DRAW);api.draw()};
- api.look=name=>{const angle={fit:[-.5,.75],top:[0,1.55],front:[0,.12],right:[Math.PI/2,.12]}[name];camera.yaw=angle[0];camera.pitch=angle[1];camera.target=[bed.x+bed.width/2,bed.y+bed.depth/2,name==='fit'||name==='top'?8:40];const wide=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.distance=Math.max(bed.width,bed.depth)*(name==='top'?Math.max(1.62,1.5/wide):Math.max(1.72,2.05/wide));api.draw()};
+ api.look=name=>{const angle={fit:[-.5,.75],top:[0,1.55],front:[0,.12],right:[Math.PI/2,.12]}[name];camera.yaw=angle[0];camera.pitch=angle[1];camera.target=[bed.x+bed.width/2,bed.y+bed.depth/2,name==='fit'||name==='top'?api.lift:api.side];const wide=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.distance=Math.max(bed.width,bed.depth)*(name==='top'?Math.max(1.62,1.5/wide):Math.max(1.72,2.05/wide));api.draw()};
  api.setScene=(newBed,items,newTower)=>{bed=newBed;if(makeBed())api.look('fit');placed=items.map(i=>{const f=foot(i.id,i.matrix);return{...i,f,offset:[i.x-f.mid[0],i.y-f.mid[1],-f.low]}});tower=newTower;api.draw()};
  api.loadPaths=(data,header,colors)=>{gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);paths={offset:header.offset,colors};const sums=new Float64Array(256);let all=0;for(let i=0;i<data.length;i+=8){const v=Math.hypot(data[i+2]-data[i],data[i+3]-data[i+1])*data[i+5]*data[i+6];sums[data[i+7]&255]+=v;all+=v}api.shares=[...sums].map(v=>v/(all||1));api.hidden=0;api.draw()};
  function rayAt(e){const r=canvas.getBoundingClientRect(),l=lens(),sx=((e.clientX-r.left)/r.width*2-1)*l.aspect/l.f,sy=(1-(e.clientY-r.top)/r.height*2)/l.f;return{eye:l.eye,ray:unit([0,1,2].map(i=>l.right[i]*sx+l.up[i]*sy-l.back[i])),l,r}}
@@ -855,6 +855,7 @@ function createViewer(canvas){
  api.screen=(x,y,z)=>{const m=lens().mvp,r=canvas.getBoundingClientRect(),w=m[3]*x+m[7]*y+m[11]*z+m[15];return[r.left+((m[0]*x+m[4]*y+m[8]*z+m[12])/w+1)/2*r.width,r.top+(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w)/2*r.height]};
  return api;
 }
+window.createModelViewer=createViewer; // the Tools page shows its models the same way
 // Lets automated checks read the plate without guessing pixels.
 window.slicerState=()=>({ui,mode,tool,scope,selected:[...selected],trouble:[...trouble],screen:view?.screen,fresh:fresh(),busy:busyJob});
 // The router may already have run before this file loaded; otherwise it opens the page once printers are known.

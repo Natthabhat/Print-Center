@@ -12,6 +12,7 @@ It runs on an Ubuntu server that can reach your printers over the local network.
 - **Control a printer:** change heater targets, home and jog axes, extrude or retract filament, adjust print tuning, and control supported fans and outputs.
 - **Manage print jobs:** browse files in grid or detail view, upload sliced files, inspect previews and estimates, and start prints.
 - **Slice models:** open 3MF, STL, OBJ or STEP files from the Model library or your own device, map their colors to the spools loaded in a Qidi Q2, Snapmaker U1 or Bambu Lab X2D, arrange them on one or more 3D plates, change OrcaSlicer's process and filament settings, save print profiles and pick a default, use the print profile stored in a 3MF, preview the layers, then check the spools and print options in one window and send or print.
+- **Make models to size:** add OpenSCAD files with customizer settings (the format MakerWorld uses) under **Tools**, change them in a form with a live 3D view, then open the result in the slicer.
 - **Choose filament:** configure a supported Qidi multimaterial box and map a print's colors to loaded slots.
 - **Review activity:** see printer statistics, print history, and console logs.
 - **Record timelapses:** select recording before a print, then play or download the rendered MP4 from the printer files panel.
@@ -98,6 +99,7 @@ flowchart LR
 | `model_library.py` / `library.js` | PostgreSQL-backed model library with files in persistent storage. |
 | `slicer_jobs.py` / `slicer.js` | Slicing projects, color-to-spool mapping and the Slice page. |
 | `slicer/` | OrcaSlicer container: reads models, slices, and builds the layer preview. |
+| `parametric.py` / `tools.js` | Parametric tools: OpenSCAD files, their settings form and the Tools page. |
 | `printer_photos.py` | Validated custom printer photos. |
 | `frame_cache.py` | One shared, bounded camera snapshot producer per printer. |
 | `completion_status.py` | Persists the post-print completion display period. |
@@ -143,6 +145,8 @@ docker compose logs --tail=100 print-center
 ```
 
 Slicing runs in a second container, `print-center-slicer` (about 2 GB, x86-64). It has no network access and sees only `data/slicer`. It downloads the official [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) release while building; `slicer/presets.json.gz` is generated from OrcaSlicer's own profiles by `slicer/make_presets.py`, and `slicer/settings.json.gz` (setting names, help, limits and tab layout) from its source code by `slicer/make_settings.py`. G-code and script settings are left out on purpose. OrcaSlicer and its profiles are licensed under AGPL-3.0. Projects are kept for 14 days, up to the 12 most recent.
+
+The same container runs [OpenSCAD](https://openscad.org/) for the Tools page, with limits on time, memory and output for each model. Tools are stored in `data/slicer/tools`. A tool must be one `.scad` file without outside libraries; for Thai text, use `font="Noto Sans Thai"`.
 
 The Compose file builds the images locally; it does not pull a prebuilt Print Center image from a registry.
 
