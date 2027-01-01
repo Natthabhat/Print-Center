@@ -178,24 +178,31 @@ def inspect(job):
 
 # ---- slice -------------------------------------------------------------------------------------
 
-def load_objects(folder, wanted):
+def load_objects(folder, wanted, slots):
     model = read_json(folder / 'model.json')
     if not model: raise ModelError('Add a model first')
     objects = {}
     for item in wanted:
         # Copies that share rotation, scale and settings are one object with several places.
-        key = json.dumps([item['id'], item['matrix'], item['settings']], sort_keys=True)
+        key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint')], sort_keys=True)
         if key in objects:
             objects[key]['places'].append([item['x'], item['y']])
             continue
         source = next((o for o in model['objects'] if o['id'] == item['id']), None)
         if source is None: raise ModelError('This model changed. Reload the page and slice again.')
-        parts = []
-        for row in source['parts']:
+        # This object's own colours: some may have been swapped for another spool.
+        swaps = {int(k): c for k, c in item.get('colors', {}).items()}
+        own = {c: slots[swaps.get(c, c)] for c in range(1, 64) if swaps.get(c, c) in slots}
+        parts, painting = [], None
+        if item.get('paint'):
+            if not re.fullmatch('[0-9a-f]{32}', item['paint']) or not (painting := read_json(folder / 'paint' / (item['paint'] + '.json'))): raise ModelError('The painting on this model was not saved. Paint it again.')
+        for index, row in enumerate(source['parts']):
             with np.load(folder / 'parts' / ('%d.npz' % row['part']), allow_pickle=False) as data: v, f = data['v'], data['f']
             paint = {int(k): c for k, c in read_json(folder / 'parts' / ('%d.json' % row['part'])).items()}
-            parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'v': v, 'f': f, 'paint': paint})
-        objects[key] = {'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'places': [[item['x'], item['y']]], 'settings': item['settings']}
+            slotted = bool(painting) and row['subtype'] == 'normal_part'
+            if slotted: paint = meshes.remap_paint(meshes.unpack_paint(painting['parts'].get(str(index)), len(f)), {i + 1: own.get(c, 0) for i, c in enumerate(painting['palette'])})
+            parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'v': v, 'f': f, 'paint': paint, 'slotted': slotted})
+        objects[key] = {'slots': own, 'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'places': [[item['x'], item['y']]], 'settings': item['settings']}
     return list(objects.values())
 
 
@@ -236,7 +243,7 @@ def slice_model(job):
     work = job.work('work')
     job.update(progress=2, message='Preparing the model')
     slots = {int(k): v + 1 for k, v in data['colors'].items()}
-    objects = load_objects(job.folder, data['objects'])
+    objects = load_objects(job.folder, data['objects'], slots)
     check_places(objects, preset['machine'])
     meshes.write_3mf(work / 'model.3mf', objects, slots)
     job.check()

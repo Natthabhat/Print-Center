@@ -12,6 +12,9 @@ LIMIT = 200 * 1024 * 1024
 MAX_SOURCES, MAX_ITEMS, MAX_PRESETS = 10, 100, 60
 KEEP, KEEP_SECONDS = 12, 14 * 86400
 PROJECT = re.compile(r'[0-9a-f]{32}')
+PAINT_CODE = re.compile(r'[0-9A-F]+')
+PAINT_FACES = 800_000
+LAST_COLOR = 63  # 1-32 come from the files, the rest are spools picked on the page
 EXTERNAL = 16  # Qidi's external spool; it cannot be mixed with box slots
 PLATES = {'qidi-q2': ['High Temp Plate'], 'snapmaker-u1': ['Textured PEI Plate'], 'bambu-x2d': ['Textured PEI Plate', 'High Temp Plate']}
 PLATE_NAMES = {'High Temp Plate': 'Smooth PEI', 'Textured PEI Plate': 'Textured PEI'}
@@ -339,6 +342,59 @@ class Slicer:
         if value is None: raise ValueError('This model is still being read')
         return value
 
+    # ---- colour painting ----
+    def part(self, key, number, index):
+        """One part's own triangles with the paint it came with: header length, JSON header, corners, faces."""
+        folder, source = self.folder(key), next((o for o in self.model(key)['objects'] if str(o['id']) == number), None)
+        rows = source['parts'] if source else []
+        if not index.isdecimal() or int(index) >= len(rows): raise ValueError('This model changed. Reload the page.')
+        name = rows[int(index)]['part']
+        with zipfile.ZipFile(folder / 'parts' / ('%d.npz' % name)) as archive:
+            def array(member, kind):
+                with archive.open(member) as source:
+                    if source.read(8) != b'\x93NUMPY\x01\x00': raise ValueError('This model cannot be painted. Add it again.')
+                    head = source.read(int.from_bytes(source.read(2), 'little')).decode('latin1')
+                    shape = re.search(r"'descr': '%s', 'fortran_order': False, 'shape': \((\d+), 3\)" % re.escape(kind), head)
+                    if not shape: raise ValueError('This model cannot be painted. Add it again.')
+                    if int(shape[1]) > PAINT_FACES: raise ValueError('This model is too detailed to paint here. Reduce its triangles first.')
+                    return int(shape[1]), source.read()
+            vertices, v = array('v.npy', '<f4')
+            faces, f = array('f.npy', '<u4')
+        header = json.dumps({'vertices': vertices, 'faces': faces, 'paint': self.read(folder / 'parts' / ('%d.json' % name)) or {}}).encode()
+        header += b' ' * (-len(header) % 4)
+        return len(header).to_bytes(4, 'little') + header + v + f
+
+    def paint_file(self, key, name):
+        if not isinstance(name, str) or not PROJECT.fullmatch(name): raise ValueError('Invalid painting')
+        return self.folder(key) / 'paint' / (name + '.json')
+
+    def paint(self, key, name):
+        value = self.read(self.paint_file(key, name))
+        if value is None: raise ValueError('The painting on this model was not saved')
+        return value
+
+    def save_paint(self, key, name, data, keep=()):
+        """Painting of one object: {'palette': [colour, ...], 'parts': {part: {'runs': [first face, count, state, ...], 'trees': {face: code}}}}.
+
+        A state is a place in the palette, counted from 1. Codes are OrcaSlicer's own for split triangles.
+        """
+        path = self.paint_file(key, name)
+        whole = lambda v, low, high: type(v) is int and low <= v <= high
+        palette, parts = (data.get('palette'), data.get('parts')) if isinstance(data, dict) else (None, None)
+        good = isinstance(palette, list) and len(palette) <= 32 and all(whole(c, 1, LAST_COLOR) for c in palette) and isinstance(parts, dict) and len(parts) <= 1000
+        for index, row in parts.items() if good else ():
+            runs, trees = (row.get('runs'), row.get('trees')) if isinstance(row, dict) else (None, None)
+            good = good and index.isdecimal() and isinstance(runs, list) and len(runs) % 3 == 0 and isinstance(trees, dict) \
+                and all(whole(a, 0, PAINT_FACES) and whole(n, 1, PAINT_FACES) and whole(s, 1, len(palette)) for a, n, s in zip(runs[::3], runs[1::3], runs[2::3])) \
+                and all(face.isdecimal() and isinstance(code, str) and PAINT_CODE.fullmatch(code) for face, code in trees.items())
+        if not good: raise ValueError('Invalid painting')
+        with self.lock:
+            path.parent.mkdir(mode=0o700, exist_ok=True)
+            self.write(path, {'palette': palette, 'parts': parts})
+            old = sorted((p for p in path.parent.glob('*.json') if p != path and p.stem not in keep), key=lambda p: p.stat().st_mtime)
+            for file in old[:max(0, len(old) - 40)]: file.unlink(missing_ok=True)
+            return {'keys': [p.stem for p in path.parent.glob('*.json')]}
+
     def file(self, key, kind):
         name, mime = FILES[kind]
         path = self.folder(key) / name
@@ -382,12 +438,19 @@ class Slicer:
             x, y = place(item.get('x'), item.get('y'), source.get('name') or 'An object')
             own = self.checked(profile, 'process', item.get('settings'), base, own=True)
             if own: self.fill_solid(own, own.get('sparse_infill_density', whole['sparse_infill_density']), own.get('sparse_infill_pattern', settings.get('sparse_infill_pattern', whole['sparse_infill_pattern'])))
-            objects.append({'id': source['id'], 'matrix': matrix, 'x': x, 'y': y, 'settings': {k: ','.join(v) if isinstance(v, list) else v for k, v in own.items()}})
+            row = {'id': source['id'], 'matrix': matrix, 'x': x, 'y': y, 'settings': {k: ','.join(v) if isinstance(v, list) else v for k, v in own.items()}}
+            swaps = item.get('colors') or {}
+            if not isinstance(swaps, dict) or not all(k.isdecimal() and type(v) is int and 1 <= v <= LAST_COLOR for k, v in swaps.items()): raise ValueError('Invalid object colours')
+            if swaps: row['colors'] = swaps
+            if item.get('paint') is not None: row['paint'] = item['paint']
+            objects.append(row)
         if not objects: raise ValueError('Choose at least one object to slice')
         needed = set()
         for item in objects:
+            # Painting replaces the colours painted in the file, but every part keeps its own colour inside.
+            painted = self.paint(key, item['paint'])['palette'] if 'paint' in item else None
             for part in by_id[item['id']]['parts']:
-                if part['subtype'] == 'normal_part': needed |= {part['color']} | {g[0] for g in part['groups']}
+                if part['subtype'] == 'normal_part': needed |= {item.get('colors', {}).get(str(c), c) for c in (part['color'], *(painted if painted is not None else (g[0] for g in part['groups'])))}
         available = {s['id']: s for s in slots}
         colors, chosen = data.get('colors') or {}, data.get('filaments') or {}
         if not isinstance(colors, dict) or not isinstance(chosen, dict): raise ValueError('Choose a filament for each colour')

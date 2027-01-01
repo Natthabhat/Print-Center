@@ -1090,6 +1090,19 @@ class Handler(BaseHTTPRequestHandler):
             if path in ('/api/slicer/project', '/api/slicer/model'):
                 try: return self.reply((SLICER.state if path.endswith('project') else SLICER.model)(query.get('id', [''])[0]))
                 except ValueError as error: return self.reply({'error': str(error)}, 404)
+            if path == '/api/slicer/part':
+                try: data = SLICER.part(query.get('id', [''])[0], query.get('object', [''])[0], query.get('part', [''])[0])
+                except ValueError as error: return self.reply({'error': str(error)}, 404)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if path == '/api/slicer/paint':
+                try: return self.reply(SLICER.paint(query.get('id', [''])[0], query.get('key', [''])[0]))
+                except ValueError as error: return self.reply({'error': str(error)}, 404)
             if path in ('/api/slicer/mesh', '/api/slicer/preview', '/api/slicer/image', '/api/slicer/download'):
                 try:
                     if path.endswith('download'): file, name, _ = SLICER.result(query.get('id', [''])[0]); mime = 'application/octet-stream'
@@ -1250,7 +1263,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authenticated():
             return
         path = urllib.parse.urlsplit(self.path).path
-        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line', '/api/slicer', '/api/tools'):
+        if path not in ('/api/control', '/api/printers', '/api/upload', '/api/upload/start', '/api/upload/chunk', '/api/upload/finish', '/api/logout', '/api/printer-settings', '/api/printer-photo', '/api/plate-detection', '/api/library', '/api/library/upload', '/api/push', '/api/line', '/api/slicer', '/api/slicer/paint', '/api/tools'):
             return self.reply({'error': 'Not found'}, 404)
         if not self.host_ok() or self.headers.get('X-Control-Token') != TOKEN:
             return self.reply({'error': 'Refresh this dashboard before using controls'}, 403)
@@ -1307,6 +1320,11 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict): raise ValueError('Invalid slicing request')
                 return self.reply(slicer_action(data))
+            if path == '/api/slicer/paint':
+                if not 0 < length <= 32 * 1024 * 1024: raise ValueError('This model has too much painting to save')
+                self.connection.settimeout(60)
+                query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                return self.reply(SLICER.save_paint(query.get('id', [''])[0], query.get('key', [''])[0], json.loads(self.rfile.read(length)), query.get('keep', [''])[0].split(',')))
             if path == '/api/tools':
                 if not 0 < length <= 3 * 1024 * 1024: raise ValueError('OpenSCAD files can be up to 1 MB')
                 data = json.loads(self.rfile.read(length))

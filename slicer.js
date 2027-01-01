@@ -10,7 +10,7 @@ let built=false,active=false,view=null,epoch=0,project=null,model=null,options=n
 let tool='',selected=new Set(),scope='global',processForm=null,filamentForm=null,editingSlot=null,menuItem=null;
 let past=[],future=[],lastSnapshot='';
 
-const ICONS={star:'M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z',plus:'M12 5v14M5 12h14',add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6'};
+const ICONS={star:'M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z',plus:'M12 5v14M5 12h14',add:'M4 7l8-4 8 4v10l-8 4-8-4zM12 8v8M8 12h8',arrange:'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z',move:'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',rotate:'M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5',scale:'M4 20V11M4 20h9M4 20l7-7M20 4v9M20 4h-9M20 4l-7 7',lay:'M3 20h18M6 16l4-11 8 3-4 8z',brush:'M20 4l-9.5 8.5M9 12.5l3 3c0 3-3 4.5-8 4.5 1.8-1 1.2-3 1.8-4.8A3 3 0 0 1 9 12.5z',clone:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',undo:'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',redo:'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',pencil:'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',reset:'M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',down:'M6 9l6 6 6-6'};
 const icon=name=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.setAttribute('class','slicon');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',ICONS[name]);s.append(p);return s};
 
 const css=`
@@ -40,6 +40,9 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 .slfloat{position:absolute;background:var(--panel);border:1px solid var(--edge);border-radius:10px;box-shadow:0 4px 16px #0003;z-index:2}
 .sltoolbar{top:10px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;box-sizing:border-box}#slicerView .sltoolbar button{padding:7px;background:none;border-color:transparent;flex:none}#slicerView .sltoolbar button:hover:not(:disabled){background:var(--c2f2f2f)}#slicerView .sltoolbar button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}.sltoolbar button:disabled{opacity:.35}.sltoolbar hr{border:0;border-left:1px solid var(--edge);margin:4px 3px;flex:none}
 .slgizmo{top:62px;left:10px;padding:10px 12px;display:grid;gap:7px;max-width:calc(100% - 20px);box-sizing:border-box}.slgizmo .line{display:flex;gap:6px;align-items:center}.slgizmo .line b{width:14px;text-align:center}.slgizmo input:not([type=checkbox]){width:78px}.slgizmo em{font-style:normal;color:var(--muted);width:20px;font-size:12px}.slgizmo p{margin:0;color:var(--muted);max-width:270px;line-height:1.4}
+.slmenucolors{display:flex;align-items:center;gap:3px;padding:5px 10px 7px;border-bottom:1px solid var(--edge);margin-bottom:3px}.slmenucolors span:first-child{margin-right:6px}#slicerView .slmenu .slmenucolors button{padding:2px;line-height:0}
+#slicerView .slswatch{padding:0;border:0;background:none;line-height:0;border-radius:6px;flex:none}#slicerView .slswatch:hover,#slicerView .slswatch[aria-expanded=true]{outline:2px solid var(--accent)}.slswatch .slbadge{height:22px;min-width:28px}
+.slpaint{width:270px}.slpaint .spools{display:flex;flex-wrap:wrap;gap:4px}#slicerView .slpaint .spools button{padding:2px;border:2px solid transparent;background:none;line-height:0;border-radius:9px}#slicerView .slpaint .spools button[aria-pressed=true]{border-color:var(--accent)}#slicerView .slpaint .slseg{display:flex}#slicerView .slpaint .slseg button{flex:1;padding:6px 4px}.slgizmo.slpaint input[type=range]{flex:1;width:auto;min-width:0;padding:0;accent-color:var(--accent)}.slpaint .line>span:first-child{width:38px;color:var(--muted)}.slpaint output{width:50px;text-align:right}#slicerView .slpaint .line button{flex:1}
 .slaxisX{color:#e5484d}.slaxisY{color:#30a46c}.slaxisZ{color:#3e8bff}
 .slviews{left:10px;bottom:10px;display:flex;padding:3px;gap:2px}#slicerView .slviews button{padding:5px 9px;background:none;border-color:transparent;font-size:12px}
 .slsheets{right:10px;bottom:10px;display:flex;align-items:center;gap:3px;padding:3px 4px 3px 11px;max-width:calc(100% - 250px);box-sizing:border-box}.slsheets[hidden]{display:none}.slsheets>span{color:var(--muted);font-size:12px;margin-right:4px;flex:none}.slsheets .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0}#slicerView .slsheets .tabs button{padding:5px 0;min-width:30px;flex:none;background:none;border-color:transparent;font-size:12px;font-weight:600}#slicerView .slsheets .tabs button:hover{background:var(--c2f2f2f)}#slicerView .slsheets .tabs button.empty{color:var(--muted);font-weight:400}#slicerView .slsheets .tabs button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent)}.slstage.sheets .slinfo{bottom:58px;left:12px}.slstage.sheets :is(#slProgress,#slError){bottom:100px}.previewing .slsheets{right:52px}.previewing .sheets .slresult{max-height:calc(100% - 66px)}
@@ -64,7 +67,7 @@ body.slicing .wrap{max-width:none;padding:14px 14px 12px}body.slicing header{pad
 @media(max-width:600px){:is(#slicerPrint,#printMapping){padding:0 14px 16px}.slsendhead{margin:0 -14px 12px;padding-left:14px}.slsendtop{grid-template-columns:1fr;gap:10px}.slsendpic{aspect-ratio:auto;height:150px}.slsendprinter{flex-wrap:wrap}.slsendprinter .card:first-child{flex:1 1 200px}.slsendprinter .card.plate{flex:1 1 100%;flex-direction:row;justify-content:space-between;align-items:center}.sloptions{grid-template-columns:1fr}:is(#slicerPrint,#printMapping) .actions{display:grid;grid-template-columns:1fr 1fr}}
 .slcheck{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
 .slfilament{width:min(520px,calc(100vw - 24px));max-width:none;padding:18px;box-sizing:border-box;font-size:13px}.slfilament h2{margin:0;font-size:16px;display:flex;gap:9px;align-items:center}.slfilament .formbody{height:min(58vh,520px);overflow-y:auto;padding:0 12px;margin:0 -12px}.slfilament input:not([type=checkbox]),.slfilament select{padding:6px 8px;font-size:13px;border-radius:7px;box-sizing:border-box}
-@media(max-width:980px){.slwork{display:flex;flex-direction:column;height:auto;min-height:0}.slstage{height:58vh;min-height:380px;order:0;overflow:visible;border-radius:12px}.slstage canvas{border-radius:12px}.slside{order:1;overflow:visible}.sltop{flex-wrap:wrap}.sltop #slName{order:-1;width:100%;flex:1 1 100%}.sltop .slgo{flex:1 1 40%}.slinfo{left:12px;bottom:52px}.slalerts{top:auto;bottom:84px}.slresult{position:static;width:auto;max-height:none;margin-top:calc(58vh + 10px)}.slwork.previewing .slstage{height:auto;min-height:0;background:none;border:0}.slwork.previewing .slstage canvas{height:58vh;background:var(--c151515)}.slwork.previewing .sllayers{bottom:auto;height:calc(58vh - 20px)}.slwork.previewing .slviews{bottom:auto;top:calc(58vh - 48px)}.slwork.previewing .slinfo{display:none}.slstage .slsheets{right:auto;left:10px;bottom:56px;max-width:calc(100% - 20px)}.slstage.sheets .slinfo{bottom:102px}.slstage.sheets .slalerts{bottom:134px}.slwork.previewing .slsheets{bottom:auto;top:calc(58vh - 92px);max-width:calc(100% - 70px)}.previewing .sheets .slresult{max-height:none}.slwork.previewing .slside{display:none}.slformtabs{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.slformtabs button{flex:none}.slstage{margin-bottom:var(--gizmo,0px)}.slgizmo{top:calc(100% + 8px);left:0;right:0;max-width:none;padding:8px 10px}}
+@media(max-width:980px){.slwork{display:flex;flex-direction:column;height:auto;min-height:0}.slstage{height:58vh;min-height:380px;order:0;overflow:visible;border-radius:12px}.slstage canvas{border-radius:12px}.slside{order:1;overflow:visible}.sltop{flex-wrap:wrap}.sltop #slName{order:-1;width:100%;flex:1 1 100%}.sltop .slgo{flex:1 1 40%}.slinfo{left:12px;bottom:52px}.slalerts{top:auto;bottom:84px}.slresult{position:static;width:auto;max-height:none;margin-top:calc(58vh + 10px)}.slwork.previewing .slstage{height:auto;min-height:0;background:none;border:0}.slwork.previewing .slstage canvas{height:58vh;background:var(--c151515)}.slwork.previewing .sllayers{bottom:auto;height:calc(58vh - 20px)}.slwork.previewing .slviews{bottom:auto;top:calc(58vh - 48px)}.slwork.previewing .slinfo{display:none}.slstage .slsheets{right:auto;left:10px;bottom:56px;max-width:calc(100% - 20px)}.slstage.sheets .slinfo{bottom:102px}.slstage.sheets .slalerts{bottom:134px}.slwork.previewing .slsheets{bottom:auto;top:calc(58vh - 92px);max-width:calc(100% - 70px)}.previewing .sheets .slresult{max-height:none}.slwork.previewing .slside{display:none}.slformtabs{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.slformtabs button{flex:none}.slstage{margin-bottom:var(--gizmo,0px)}.slgizmo{top:calc(100% + 8px);left:0;right:0;max-width:none;padding:8px 10px}.slgizmo.slpaint{width:auto}}
 #fpPlate{padding:3px 6px;font-size:13px;border-radius:7px}#printPlatePanel button{flex:none}
 `;
 const toolButton=(id,name,label)=>`<button type="button" id="${id}" title="${label}" aria-label="${label}" data-icon-name="${name}"></button>`;
@@ -83,7 +86,7 @@ const markup=`
    <div id="slProcessForm"></div></section>
  </aside>
  <div class="slstage" id="slStage"><canvas id="slCanvas" tabindex="0" aria-label="3D plate. Drag a model to move it, drag the background to turn the view, scroll or pinch to zoom."></canvas>
-  <div class="slfloat sltoolbar" id="slToolbar" role="toolbar" aria-label="Plate tools">${toolButton('slAdd','add','Add model')}${toolButton('slArrange','arrange','Arrange all (A)')}<hr>${toolButton('slMove','move','Move (M)')}${toolButton('slRotate','rotate','Rotate (R)')}${toolButton('slScale','scale','Scale (S)')}${toolButton('slLay','lay','Lay on face (F)')}<hr>${toolButton('slClone','clone','Clone (Ctrl+D)')}${toolButton('slDelete','trash','Delete (Del)')}<hr>${toolButton('slUndo','undo','Undo (Ctrl+Z)')}${toolButton('slRedo','redo','Redo (Ctrl+Y)')}</div>
+  <div class="slfloat sltoolbar" id="slToolbar" role="toolbar" aria-label="Plate tools">${toolButton('slAdd','add','Add model')}${toolButton('slArrange','arrange','Arrange all (A)')}<hr>${toolButton('slMove','move','Move (M)')}${toolButton('slRotate','rotate','Rotate (R)')}${toolButton('slScale','scale','Scale (S)')}${toolButton('slLay','lay','Lay on face (F)')}${toolButton('slPaint','brush','Color painting (N)')}<hr>${toolButton('slClone','clone','Clone (Ctrl+D)')}${toolButton('slDelete','trash','Delete (Del)')}<hr>${toolButton('slUndo','undo','Undo (Ctrl+Z)')}${toolButton('slRedo','redo','Redo (Ctrl+Y)')}</div>
   <div class="slfloat slgizmo" id="slGizmo" hidden></div>
   <div class="slalerts" id="slAlerts" role="status"></div>
   <div class="sldrop" id="slDrop"><div class="slstart"><button type="button" class="primary" id="slChoose">Upload from this device</button><button type="button" id="slBrowse">Open from Model library</button></div><p>You can also drop files here. 3MF, STL, OBJ and STEP, up to 200 MB. Colours painted in OrcaSlicer, Bambu Studio or PrusaSlicer are kept.</p></div>
@@ -135,7 +138,7 @@ const printer=()=>printerList.find(p=>p.id===ui.printer);
 const slicable=()=>printerList.filter(p=>['qidi-q2','snapmaker-u1','bambu-x2d'].includes(p.profile));
 
 // ---- state ----
-function freshUi(){return{v:2,rev:2,project:null,printer:'',profile:'',items:[],next:1,known:[],at:1,sheets:1,towers:{},colors:{},filaments:{},filamentSettings:{},process:'',preset:'',settings:{},plate:'',tower:null,towerSize:null,sliced:''}}
+function freshUi(){return{v:2,rev:2,project:null,printer:'',profile:'',items:[],next:1,known:[],at:1,sheets:1,towers:{},colors:{},extra:[],filaments:{},filamentSettings:{},process:'',preset:'',settings:{},plate:'',tower:null,towerSize:null,sliced:''}}
 function save(){try{localStorage.setItem(DRAFT,JSON.stringify({...ui,sliced}))}catch{}}
 const keyOf=o=>(projectState?.sources[o.source]?.file||o.source)+':'+model.objects.filter(x=>x.source===o.source).indexOf(o);
 let objectsByKey=new Map();
@@ -152,24 +155,31 @@ function moveToSheet(p){const moving=chosen();if(!moving.length)return;if(p>ui.s
 const matrixOf=item=>item.turn.map((_,r)=>item.turn[r].map(v=>+(v*item.scale[r]).toFixed(9)));
 const chosen=()=>itemsOn().filter(i=>selected.has(i.n));
 const slotOf=id=>options?.slots.find(s=>s.id===id);
-function usedColors(){const ids=new Set();for(const item of itemsOn())for(const p of objectOf(item).parts)if(p.subtype==='normal_part')for(const g of p.groups)ids.add(g[0]);return model.colors.filter(c=>ids.has(c.id))}
+// Colours 1–32 come from the model files. The rest (ui.extra) are spools picked here for an object or for painting.
+const allColors=()=>[...model?.colors||[],...ui.extra];
+const solids=o=>o.parts.filter(p=>p.subtype==='normal_part');
+const rawColors=item=>{const o=objectOf(item);return o?[...new Set([...solids(o).map(p=>p.color),...item.paint?item.paint.used:solids(o).flatMap(p=>p.groups.map(g=>g[0]))])]:[]};
+/** An object can show one of its colours as another: item.as = {colour: colour}. */
+const shownAs=(item,id)=>item.as?.[id]??id;
+const itemColors=item=>[...new Set(rawColors(item).map(id=>shownAs(item,id)))];
+function usedColors(){const ids=new Set(itemsOn().flatMap(itemColors));return allColors().filter(c=>ids.has(c.id))}
 const usedSlots=()=>[...new Set(usedColors().map(c=>ui.colors[c.id]))].filter(id=>slotOf(id)).sort((a,b)=>a-b);
-function colorOf(id){const slot=slotOf(ui.colors[id]);return slot?.color||model.colors.find(c=>c.id===id)?.hex||NEUTRAL}
+function colorOf(id){const slot=slotOf(ui.colors[id]);return slot?.color||allColors().find(c=>c.id===id)?.hex||NEUTRAL}
 function request_(){
  const colors={},filaments={},tuned={};for(const c of usedColors())colors[c.id]=ui.colors[c.id];
  for(const id of usedSlots()){filaments[id]=ui.filaments[id];if(Object.keys(ui.filamentSettings[id]||{}).length)tuned[id]=ui.filamentSettings[id]}
  return{project,...ui.sheets>1?{sheet:ui.at}:{},printer:ui.printer,process:ui.process,plate:ui.plate,settings:{...savedPreset()?.settings,...ui.settings},colors,filaments,filament_settings:tuned,tower:ui.tower&&{x:+ui.tower.x.toFixed(3),y:+ui.tower.y.toFixed(3)},
-  objects:itemsOn().map(i=>({id:objectOf(i).id,matrix:matrixOf(i),x:+i.x.toFixed(3),y:+i.y.toFixed(3),settings:i.settings||{}}))};
+  objects:itemsOn().map(i=>({id:objectOf(i).id,matrix:matrixOf(i),x:+i.x.toFixed(3),y:+i.y.toFixed(3),settings:i.settings||{},...i.as&&Object.keys(i.as).length?{colors:i.as}:{},...i.paint?{paint:i.paint.key}:{}}))};
 }
 const signature=()=>model&&options&&page?JSON.stringify([request_(),model.seq]):'';
 const done=()=>projectState?.job.kind==='slice'&&projectState.job.state==='done';
 const fresh=()=>done()&&!!model&&!!options&&!!page&&sliced===signature();
 
 // ---- undo ----
-const snapshot=()=>JSON.stringify([ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers]);
+const snapshot=()=>JSON.stringify([ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers,ui.extra]);
 function commit(){const now=snapshot();if(now!==lastSnapshot){if(lastSnapshot){past.push(lastSnapshot);if(past.length>80)past.shift()}future=[];lastSnapshot=now}save();render();if(mode==='layers'&&!fresh())setMode('model')}
 function forget(){past=[];future=[];lastSnapshot=model&&options&&page?snapshot():''}
-function travel(from,to){const next=from.pop();if(!next)return;to.push(lastSnapshot);lastSnapshot=next;[ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers]=JSON.parse(next);selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));if(options&&ui.preset&&!savedPreset())useProfile(defaultId());save();render();if(mode==='layers'&&!fresh())setMode('model')}
+function travel(from,to){const next=from.pop();if(!next)return;to.push(lastSnapshot);lastSnapshot=next;[ui.items,ui.settings,ui.process,ui.preset,ui.colors,ui.filaments,ui.filamentSettings,ui.tower,ui.plate,ui.at,ui.sheets,ui.towers,ui.extra]=JSON.parse(next);selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));if(options&&ui.preset&&!savedPreset())useProfile(defaultId());save();render();if(mode==='layers'&&!fresh())setMode('model')}
 
 // ---- print settings ----
 // Besides the saved presets, each 3MF in the project can bring the print profile it was saved with.
@@ -346,7 +356,7 @@ function problems(){
 // ---- after a model or the printer's data arrives ----
 function autoMap(){
  const loaded=options.slots.filter(s=>s.loaded&&!s.external),pool=loaded.length?loaded:options.slots.filter(s=>s.loaded);if(!pool.length)return;
- model.colors.forEach((c,i)=>{const now=slotOf(ui.colors[c.id]);if(now?.loaded)return;
+ allColors().forEach((c,i)=>{const now=slotOf(ui.colors[c.id]);if(now?.loaded)return;
   if(c.hex)ui.colors[c.id]=[...pool].sort((a,b)=>distance(c.hex,a.color)-distance(c.hex,b.color))[0].id;
   else ui.colors[c.id]=(/^Filament \d+$/.test(c.name)?pool[i%pool.length]:pool[0]).id});
  for(const s of options.slots)if(!options.filaments.some(f=>f.id===ui.filaments[s.id]&&(!s.material||f.type.toUpperCase()===s.material.toUpperCase()))){ui.filaments[s.id]=s.preset;delete ui.filamentSettings[s.id]}
@@ -409,7 +419,7 @@ function build(){
  $id('slPresetSave').onclick=async()=>{try{const row=await api('/api/slicer',{action:'preset-save',printer:ui.printer,name:$id('slPresetName').value,base:ui.process,settings:{...savedPreset()?.settings,...ui.settings}});options.saved=[...options.saved.filter(p=>p.name.toLowerCase()!==row.name.toLowerCase()),row];if(savedPreset()?.id===options.default_preset&&savedPreset()?.name.toLowerCase()===row.name.toLowerCase())options.default_preset=row.id;ui.preset=row.id;ui.settings={};$id('slPresetDialog').close();toast('Saved “'+row.name+'”');commit()}catch(e){$id('slPresetError').hidden=false;$id('slPresetError').textContent=e.message}};
  $id('slDeletePreset').onclick=async()=>{const p=savedPreset();if(!p||!confirm('Delete the preset “'+p.name+'”?'))return;try{await api('/api/slicer',{action:'preset-delete',preset:p.id});options.saved=options.saved.filter(x=>x!==p);ui.settings={...p.settings,...ui.settings};ui.preset='';commit()}catch(e){toast(e.message)}};
  // tools
- $id('slArrange').onclick=arrange;for(const [id,name] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slClone','clone']])$id(id).onclick=()=>setTool(tool===name?'':name);
+ $id('slArrange').onclick=arrange;for(const [id,name] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slPaint','paint'],['slClone','clone']])$id(id).onclick=()=>setTool(tool===name?'':name);
  $id('slDelete').onclick=removeSelected;$id('slUndo').onclick=()=>travel(past,future);$id('slRedo').onclick=()=>travel(future,past);
  $id('slGo').onclick=startSlice;$id('slCancel').onclick=startSlice;$id('slError').onclick=()=>showError('');
  $id('slName').onchange=async()=>{try{projectState=await api('/api/slicer',{action:'rename',project,name:$id('slName').value})}catch(e){toast(e.message);$id('slName').value=projectState.name}};
@@ -422,13 +432,13 @@ function build(){
  $id('slPrintRename').onblur=()=>named(true);$id('slPrintRename').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();named(true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();named(false)}};
  $id('slFilamentClose').onclick=()=>$id('slFilamentDialog').close();$id('slFilamentReset').onclick=()=>{delete ui.filamentSettings[editingSlot];filamentForm.refresh();commit()};$id('slFilamentDialog').onclose=()=>{editingSlot=null;filamentForm=null;$id('slFilamentForm').replaceChildren()};
  // plate interaction
- view.on={select(n,more){closeMenu();if(n==null){if(!more)selected.clear()}else if(more){selected.has(n)?selected.delete(n):selected.add(n)}else if(!selected.has(n)||selected.size>1)selected=new Set([n]);render()},isSelected:n=>selected.has(n),
+ view.on={...painter,select(n,more){closeMenu();if(n==null){if(!more)selected.clear()}else if(more){selected.has(n)?selected.delete(n):selected.add(n)}else if(!selected.has(n)||selected.size>1)selected=new Set([n]);render()},isSelected:n=>selected.has(n),
   grab:()=>[...chosen().map(i=>({i,x:i.x,y:i.y})),...(selected.has(TOWER)&&ui.tower?[{i:ui.tower,x:ui.tower.x,y:ui.tower.y}]:[])],
   drag(start,dx,dy){const b=options.bed;for(const s of start){s.i.x=clamp(s.x+dx,b.x-40,b.x+b.width+40);s.i.y=clamp(s.y+dy,b.y-40,b.y+b.depth+40)}scene();gizmoValues()},drop(){commit()},
   spin(start,axis,angle){const m=turning(axis,angle);for(const s of start)s.i.turn=multiply(s.turn,m);scene();$id('slHint').textContent=Math.round(angle*180/Math.PI)+'°'},turns:()=>chosen().map(i=>({i,turn:i.turn})),
   lay(n,normal){const item=itemsOn().find(i=>i.n===n);layFlat(item,normal)},menu:openMenu};
  document.addEventListener('keydown',keys);document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.slpick'))openPrinters(false);if(!$id('slMenu').contains(e.target))closeMenu()});
- document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden&&options)loadOptions()});
+ document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden&&options)loadOptions();if(document.hidden&&project)storePaint().catch(()=>{})});
  new ResizeObserver(()=>view.draw()).observe(stage);window.addEventListener('resize',fit);
 }
 function fit(){if(active)$id('slicerView').style.setProperty('--sltop',Math.round($id('slWork').getBoundingClientRect().top+window.scrollY)+'px')}
@@ -438,17 +448,17 @@ function keys(e){
  if(mode==='layers'){if(k==='arrowup'||k==='arrowdown'){e.preventDefault();const s=$id('slLayer');s.value=+s.value+(k==='arrowup'?1:-1)*(e.shiftKey?10:1);showLayer(+s.value)}return}
  const nudge=(dx,dy)=>{for(const i of chosen()){i.x+=dx;i.y+=dy}if(selected.has(TOWER)&&ui.tower){ui.tower.x+=dx;ui.tower.y+=dy}commit()},step=e.shiftKey?1:10;
  const act=mod?{z:()=>e.shiftKey?travel(future,past):travel(past,future),y:()=>travel(future,past),a:()=>{selected=new Set(itemsOn().map(i=>i.n));render()},d:()=>cloneItems(1),k:()=>cloneItems(1),c:()=>{copied=chosen().map(i=>i.n)},v:()=>{const from=ui.items.filter(i=>copied.includes(i.n)&&objectOf(i));if(from.length)cloneItems(1,from)}}[k]
-  :{delete:removeSelected,backspace:removeSelected,escape:()=>{closeMenu();if(tool)setTool('');else{selected.clear();render()}},a:arrange,m:()=>setTool(tool==='move'?'':'move'),r:()=>setTool(tool==='rotate'?'':'rotate'),s:()=>setTool(tool==='scale'?'':'scale'),f:()=>setTool(tool==='lay'?'':'lay'),arrowleft:()=>nudge(-step,0),arrowright:()=>nudge(step,0),arrowup:()=>nudge(0,step),arrowdown:()=>nudge(0,-step),pageup:()=>spinBy([0,0,1],45),pagedown:()=>spinBy([0,0,1],-45)}[k];
+  :{delete:removeSelected,backspace:removeSelected,escape:()=>{closeMenu();if(tool)setTool('');else{selected.clear();render()}},a:arrange,m:()=>setTool(tool==='move'?'':'move'),r:()=>setTool(tool==='rotate'?'':'rotate'),s:()=>setTool(tool==='scale'?'':'scale'),f:()=>setTool(tool==='lay'?'':'lay'),n:()=>setTool(tool==='paint'?'':'paint'),...Object.fromEntries(options.slots.filter(s=>s.loaded).slice(0,9).map((s,i)=>[String(i+1),()=>pickSpool(s)])),arrowleft:()=>nudge(-step,0),arrowright:()=>nudge(step,0),arrowup:()=>nudge(0,step),arrowdown:()=>nudge(0,-step),pageup:()=>spinBy([0,0,1],45),pagedown:()=>spinBy([0,0,1],-45)}[k];
  if(!act||mod&&['c'].includes(k)&&String(getSelection()))return;if(k.startsWith('arrow')&&!selected.size)return;e.preventDefault();act();
 }
 let copied=[];
 
 // ---- editing the selection ----
-function setTool(name){if(mode==='layers')setMode('model');tool=name;view.tool=name;render()}
+function setTool(name){if(mode==='layers')setMode('model');tool=name;view.tool=name;if(name==='paint')startPainting();else stopPainting();render()}
 function removeSelected(){if(!chosen().length)return;const gone=new Set(chosen().map(i=>i.n));ui.items=ui.items.filter(i=>!gone.has(i.n));selected.clear();commit()}
 function cloneItems(count,from=chosen()){
  if(!from.length)return toast('Select a model to clone.');const room=MAX_ITEMS-ui.items.length;if(from.length*count>room){toast('Up to '+MAX_ITEMS+' objects fit in one project.');count=Math.floor(room/from.length);if(count<1)return}
- const added=[];for(let n=0;n<count;n++)for(const i of from)added.push(newItem(i.key,{turn:i.turn.map(r=>[...r]),scale:[...i.scale],settings:{...i.settings}}));const failed=placeItems(added,itemsOn(),false);ui.items.push(...added);selected=new Set(added.map(i=>i.n));if(failed)toast(failed+(failed===1?' copy does':' copies do')+' not fit on the plate. Try Arrange.');commit();
+ const added=[];for(let n=0;n<count;n++)for(const i of from)added.push(newItem(i.key,{turn:i.turn.map(r=>[...r]),scale:[...i.scale],settings:{...i.settings},...i.as?{as:{...i.as}}:{},...i.paint?{paint:i.paint}:{}}));const failed=placeItems(added,itemsOn(),false);ui.items.push(...added);selected=new Set(added.map(i=>i.n));if(failed)toast(failed+(failed===1?' copy does':' copies do')+' not fit on the plate. Try Arrange.');commit();
 }
 function spinBy(axis,degrees){for(const i of chosen())i.turn=multiply(i.turn,turning(axis,degrees*Math.PI/180));commit()}
 function layFlat(item,normal){
@@ -465,6 +475,7 @@ function renderGizmo(){drawGizmo();const box=$id('slGizmo');$id('slStage').style
 function drawGizmo(){
  const box=$id('slGizmo'),items=chosen(),onTower=selected.has(TOWER)&&towerNeeded();box.hidden=mode==='layers'||!tool||!ready();if(box.hidden)return;
  const number=(axis,key,unitText,change)=>{const i=el('input',{type:'text',inputMode:'decimal',autocomplete:'off'});i.dataset.value=key;i.setAttribute('aria-label',axis+' '+unitText);i.onchange=()=>{const v=Number(i.value.replace(',','.'));if(Number.isFinite(v)&&i.value.trim()!=='')change(v);gizmoValues(true)};i.onkeydown=e=>{if(e.key==='Enter')i.blur()};return[i,el('em',{textContent:unitText})]},axisName=a=>el('b',{className:'slaxis'+a,textContent:a}),button=(t,f)=>{const b=el('button',{type:'button',textContent:t});b.onclick=f;return b},note=t=>el('p',{textContent:t});
+ box.classList.toggle('slpaint',tool==='paint');if(tool==='paint'){drawPaintPanel(box);return}
  const key=tool+(items.length||onTower?1:0)+(uniform?'u':'');if(box.dataset.key===key){gizmoValues();return}box.dataset.key=key;
  if(tool==='lay')box.replaceChildren(note('Click the face that should sit on the plate.'));
  else if(!items.length&&!(tool==='move'&&onTower))box.replaceChildren(note('Select a model on the plate first.'));
@@ -481,7 +492,8 @@ function gizmoValues(force){const first=chosen()[0],at=first||ui.tower;for(const
 function openMenu(n,x,y){
  if(mode==='layers'||!ready()||n===TOWER)return;const menu=$id('slMenu'),row=(t,f)=>{const b=el('button',{type:'button',textContent:t});b.setAttribute('role','menuitem');b.onclick=()=>{closeMenu();f()};return b};
  if(n==null)menu.replaceChildren(row('Add model…',()=>$id('slAdd').click()),row('Arrange all',arrange),row('Select all',()=>{selected=new Set(itemsOn().map(i=>i.n));render()}));
- else{if(!selected.has(n)){selected=new Set([n]);render()}menu.replaceChildren(row('Clone',()=>cloneItems(1)),row('Centre on plate',()=>{const c=bedCentre();for(const i of chosen())[i.x,i.y]=c;commit()}),row('Lay on face…',()=>setTool('lay')),row('Settings for this object',()=>setScope('objects')),...Array.from({length:ui.sheets},(_,i)=>i+1).filter(p=>p!==ui.at).map(p=>row('Move to plate '+p,()=>moveToSheet(p))),row('Move to a new plate',()=>moveToSheet(ui.sheets+1)),row('Reset rotation and scale',()=>{for(const i of chosen()){i.turn=identity();i.scale=[1,1,1]}commit()}),row('Delete',removeSelected))}
+ else{if(!selected.has(n)){selected=new Set([n]);render()}const colors=el('div',{className:'slmenucolors'},el('span',{textContent:'Color'}));for(const s of options.slots.filter(s=>s.loaded)){const b=el('button',{type:'button',title:spoolNote(s)},badge(s.label,s.color));b.setAttribute('role','menuitem');b.setAttribute('aria-label','Print in '+s.label);b.onclick=()=>{closeMenu();recolor(chosen(),s)};colors.append(b)}
+  menu.replaceChildren(colors,row('Paint colors…',()=>setTool('paint')),row('Clone',()=>cloneItems(1)),row('Centre on plate',()=>{const c=bedCentre();for(const i of chosen())[i.x,i.y]=c;commit()}),row('Lay on face…',()=>setTool('lay')),row('Settings for this object',()=>setScope('objects')),...Array.from({length:ui.sheets},(_,i)=>i+1).filter(p=>p!==ui.at).map(p=>row('Move to plate '+p,()=>moveToSheet(p))),row('Move to a new plate',()=>moveToSheet(ui.sheets+1)),row('Reset rotation and scale',()=>{for(const i of chosen()){i.turn=identity();i.scale=[1,1,1]}commit()}),row('Delete',removeSelected))}
  menu.hidden=false;menu.style.left=Math.min(x,innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(y,innerHeight-menu.offsetHeight-8)+'px';
 }
 // ---- printer picker ----
@@ -496,7 +508,7 @@ function closeMenu(){if(built)$id('slMenu').hidden=true}
 
 function setScope(value){scope=value;if(value==='objects'&&!chosen().length&&itemsOn().length===1)selected=new Set([itemsOn()[0].n]);render();processForm?.build()}
 
-window.hideSlicer=()=>{if(!active)return;active=false;++epoch;++optionsRun;document.body.classList.remove('slicing');closeMenu();$id('slicerView').hidden=true;for(const d of $id('slicerView').querySelectorAll('dialog[open]'))d.close()};
+window.hideSlicer=()=>{if(!active)return;if(tool==='paint')setTool('');active=false;++epoch;++optionsRun;document.body.classList.remove('slicing');closeMenu();$id('slicerView').hidden=true;for(const d of $id('slicerView').querySelectorAll('dialog[open]'))d.close()};
 window.showSlicer=async()=>{
  closeSidebar();homeActive=false;settingsActive=true; // true: coming back to this tab must not restart a printer's status and camera
  ++homeEpoch;++pollGeneration;clearTimeout(homeTimer);releaseHomeCameras();if(statusStream)statusStream.close();statusStream=null;streamConnected=false;$id('video').removeAttribute('src');
@@ -508,7 +520,7 @@ window.showSlicer=async()=>{
  const id=/^#slice=([0-9a-f]{32})$/.exec(location.hash)?.[1]||null;
  if(id&&id!==ui.project){ui={...freshUi(),printer:ui.printer,project:id};sliced='';selected=new Set()}
  if(!id&&ui.project)window.history.replaceState(null,'','#slice='+ui.project);
- if(project!==ui.project){project=ui.project;model=null;projectState=null;meshSeq=previewSeq=0;preview=null;view.clear();forget();setMode('model')}
+ if(project!==ui.project){project=ui.project;model=null;projectState=null;meshSeq=previewSeq=0;preview=null;dropMeshes(true);view.clear();forget();setMode('model')}
  if(!printerList.some(p=>p.id===ui.printer&&slicable().includes(p)))ui.printer=(slicable().find(p=>p.id===selectedPrinter)||slicable()[0])?.id||'';
  fit();render();loadOptions();if(project)follow();
 };
@@ -548,7 +560,7 @@ async function loadModel(run){
  if(model&&model.seq===meshSeq&&projectState.job.kind==='slice')return;
  try{const value=await api('/api/slicer/model?id='+project);if(run!==epoch)return;if(value.seq!==meshSeq){const data=await binary('/api/slicer/mesh?id='+project);if(run!==epoch)return;const before=model;model=value;meshSeq=value.seq;
    if(before)for(const c of before.colors){const now=model.colors.find(x=>x.id===c.id);if(!now||now.name!==c.name||now.hex!==c.hex)delete ui.colors[c.id]}
-   view.load(model,data)}
+   dropMeshes();view.load(model,data)}
   await loadProfiles();if(run!==epoch)return;if(ready()){const had=itemsOn().length;settle();const now=snapshot();if(!lastSnapshot||!had){past=[];future=[]}else if(now!==lastSnapshot)past.push(lastSnapshot);lastSnapshot=now;render();if(!had||!before_(run))view.look('fit')}save();
  }catch(e){if(run===epoch)showError(e.message)}
 }
@@ -568,7 +580,7 @@ function setMode(value){mode=value==='layers'&&preview&&fresh()?'layers':'model'
 function legend(){const box=$id('slLegend');box.hidden=mode!=='layers'||view.colorBy!=='feature';if(box.hidden){view.hidden=0;return}box.replaceChildren();preview.features.forEach((name,i)=>{const share=view.shares[i];if(!share)return;const check=el('input',{type:'checkbox',checked:!(view.hidden>>i&1)});check.onchange=()=>{view.hidden^=1<<i;view.draw()};box.append(el('label',{},check,dot(FEATURE_COLORS[i]),el('span',{textContent:name}),el('small',{textContent:share<.001?'<0.1%':(share*100).toFixed(1)+'%'})))})}
 function showLayer(n){const row=preview.layers[n-1],single=$id('slSingle').getAttribute('aria-pressed')==='true';view.first=single?row[1]:0;view.limit=n<preview.layers.length?preview.layers[n][1]:preview.count;const out=$id('slLayerText');out.replaceChildren(String(n),el('br'),row[0].toFixed(2));out.title='Layer '+n+' of '+preview.layers.length+', '+row[0].toFixed(2)+' mm';view.draw()}
 function hint(){
- const canvas=$id('slCanvas'),box=$id('slHint');canvas.classList.toggle('laying',tool==='lay');if(!ready()){box.textContent='';return}
+ const canvas=$id('slCanvas'),box=$id('slHint');canvas.classList.toggle('laying',tool==='lay'||tool==='paint');if(!ready()){box.textContent='';return}
  if(mode==='layers'){box.textContent=preview?.reduced?'Large print: inner lines are hidden in this preview.':'';return}
  const items=chosen();if(items.length===1){const o=objectOf(items[0]);box.textContent=o.name+' · '+sizeOf(items[0]).map(v=>v.toFixed(1)).join(' × ')+' mm · '+o.triangles.toLocaleString()+' triangles'}else box.textContent=items.length?items.length+' models selected':itemsOn().length?matchMedia('(pointer:coarse)').matches?'Tap a model, then drag it. Use two fingers to pan and zoom.':'Drag a model to move it. Drag the background to turn the view, right-drag to pan.':ui.sheets>1?'This plate is empty. Add a model, or right-click one on another plate to move it here.':'';
 }
@@ -581,7 +593,7 @@ function alerts(){
 
 function scene(){
  if(!ready())return;const items=itemsOn();view.colorOf=colorOf;trouble=problems();const s=towerNeeded()&&ui.tower?towerShape():null;
- view.setScene(options.bed,items.map(i=>({n:i.n,id:objectOf(i).id,matrix:matrixOf(i),x:i.x,y:i.y,state:trouble.get(i.n)})),s&&{x:ui.tower.x+s.dx,y:ui.tower.y+s.dy,w:s.w,d:s.d,h:Math.max(5,...items.map(i=>footprint(i).h)),state:trouble.get(TOWER)});alerts();
+ view.setScene(options.bed,items.map(i=>({n:i.n,id:objectOf(i).id,matrix:matrixOf(i),x:i.x,y:i.y,state:trouble.get(i.n),as:i.as,skin:skinOf(i)})),s&&{x:ui.tower.x+s.dx,y:ui.tower.y+s.dy,w:s.w,d:s.d,h:Math.max(5,...items.map(i=>footprint(i).h)),state:trouble.get(TOWER)});alerts();
 }
 function render(){
  if(!active)return;const has=!!model,ok=ready();
@@ -591,8 +603,8 @@ function render(){
  const note=$id('slPrinterNote');note.hidden=!!options&&!options.offline&&options.ready;note.textContent=!options?'Reading the printer’s filaments…':!options.ready?'The slicing service is not running on the server.':'This printer is offline, so its spools are unknown. You can still slice and download; pick each material below.';
  if(options){const plate=$id('slPlate');plate.replaceChildren(...options.plates.map(p=>el('option',{value:p.id,textContent:p.name,selected:p.id===ui.plate})));plate.disabled=options.plates.length<2;renderFilaments();renderProcess()}else $id('slPlate').replaceChildren();
  if(ok){if(towerNeeded()&&!ui.tower){placeTower();lastSnapshot=lastSnapshot&&snapshot()}scene();renderGizmo()}else $id('slGizmo').hidden=true;
- const some=chosen().length>0;for(const id of ['slDelete','slClone'])$id(id).disabled=!some;for(const id of ['slArrange','slMove','slRotate','slScale','slLay'])$id(id).disabled=!ok||!itemsOn().length;$id('slUndo').disabled=!past.length;$id('slRedo').disabled=!future.length;$id('slAdd').disabled=uploading||busyJob;
- for(const [id,n] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slClone','clone']])$id(id).setAttribute('aria-pressed',String(tool===n));
+ const some=chosen().length>0;for(const id of ['slDelete','slClone'])$id(id).disabled=!some;for(const id of ['slArrange','slMove','slRotate','slScale','slLay','slPaint'])$id(id).disabled=!ok||!itemsOn().length;$id('slUndo').disabled=!past.length;$id('slRedo').disabled=!future.length;$id('slAdd').disabled=uploading||busyJob;
+ for(const [id,n] of [['slMove','move'],['slRotate','rotate'],['slScale','scale'],['slLay','lay'],['slPaint','paint'],['slClone','clone']])$id(id).setAttribute('aria-pressed',String(tool===n));
  const isFresh=fresh(),missing=!ok||!usedColors().length||usedColors().some(c=>!slotOf(ui.colors[c.id])?.loaded),blocked=[...trouble.values()].includes('out');
  const go=$id('slGo');go.disabled=busyJob||missing||blocked||!options.ready||uploading||isFresh;go.textContent=busyJob&&projectState?.job.kind==='slice'?'Slicing…':'Slice plate'+(ui.sheets>1?' '+ui.at:'');go.classList.toggle('primary',!isFresh);
  const print=$id('slPrint');print.textContent='Print plate'+(ui.sheets>1?' '+ui.at:'');print.disabled=!isFresh||!!options.offline;print.classList.toggle('primary',isFresh);$id('slSend').disabled=!isFresh||!!options.offline;
@@ -637,7 +649,7 @@ function renderProcess(){
  $id('slProcess').hidden=$id('slSavePreset').hidden=objects;$id('slDeletePreset').hidden=objects||!own||!!own.file;$id('slResetAll').disabled=objects?!chosen().some(i=>Object.keys(i.settings||{}).length):!changed;$id('slResetAll').classList.toggle('changed',!$id('slResetAll').disabled);
  const list=$id('slObjectList');list.hidden=!objects;if(objects&&ok_()){
   const totals=new Map(),seen=new Map();for(const i of itemsOn())totals.set(i.key,(totals.get(i.key)||0)+1);
-  const rows=itemsOn().map(i=>{const o=objectOf(i),n=(seen.get(i.key)||0)+1;seen.set(i.key,n);const row=el('div',{className:'slitem'+(trouble.get(i.n)==='out'?' bad':'')},...[...new Set(o.parts.flatMap(p=>(p.groups||[]).map(g=>g[0])))].slice(0,4).map(c=>dot(colorOf(c))),el('span',{className:'name',textContent:o.name+(totals.get(i.key)>1?' ('+n+')':''),title:o.name}));if(Object.keys(i.settings||{}).length)row.append(el('small',{textContent:Object.keys(i.settings).length+' changed'}));row.setAttribute('aria-selected',String(selected.has(i.n)));row.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)selected.has(i.n)?selected.delete(i.n):selected.add(i.n);else selected=new Set([i.n]);render()};
+  const rows=itemsOn().map(i=>{const o=objectOf(i),n=(seen.get(i.key)||0)+1;seen.set(i.key,n);const row=el('div',{className:'slitem'+(trouble.get(i.n)==='out'?' bad':'')},...swatches(i),el('span',{className:'name',textContent:o.name+(totals.get(i.key)>1?' ('+n+')':''),title:o.name}));if(Object.keys(i.settings||{}).length)row.append(el('small',{textContent:Object.keys(i.settings).length+' changed'}));row.setAttribute('aria-selected',String(selected.has(i.n)));row.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)selected.has(i.n)?selected.delete(i.n):selected.add(i.n);else selected=new Set([i.n]);render()};
    const x=el('button',{type:'button',className:'slib',title:'Delete from the plate'},icon('trash'));x.setAttribute('aria-label',x.title);x.onclick=e=>{e.stopPropagation();selected=new Set([i.n]);removeSelected()};row.append(x);return row});
   const placed=new Set(ui.items.map(i=>i.key)),spare=model.objects.filter(o=>!placed.has(keyOf(o)));if(spare.length){rows.push(el('div',{className:'slrow'},el('span',{textContent:'Not on a plate',style:'flex:1'})));for(const o of spare){const add=el('button',{type:'button',className:'slib',title:'Put on the plate'},icon('add'));add.setAttribute('aria-label','Put '+o.name+' on the plate');add.onclick=()=>{const i=newItem(keyOf(o));placeItems([i],itemsOn(),false);ui.items.push(i);selected=new Set([i.n]);commit()};const row=el('div',{className:'slitem',style:'opacity:.75'},el('span',{className:'name',textContent:o.name}),add),source=projectState?.sources[o.source];
    if(source&&!ui.items.some(i=>objectOf(i)?.source===o.source)&&model.objects.find(x=>x.source===o.source)===o){const x=el('button',{type:'button',className:'slib',title:'Remove '+source.name+' from the project',disabled:busyJob},icon('trash'));x.setAttribute('aria-label',x.title);x.onclick=()=>removeSource(source);row.append(x)}rows.push(row)}}
@@ -652,8 +664,176 @@ function renderResult(){
  $id('slUsed').replaceChildren(...r.filaments.map(f=>slotRow(f,f.grams.toFixed(1)+' g · '+f.meters.toFixed(1)+' m')));$id('slWarnings').replaceChildren(...r.warnings.map(w=>el('p',{className:'slwarn',textContent:'⚠ '+w})));
 }
 
+// ---- colours of objects ----
+function swatches(item){
+ const ids=itemColors(item),shown=ids.slice(0,4).map(id=>{const slot=slotOf(ui.colors[id]),key='object:'+item.n+':'+id,b=el('button',{type:'button',className:'slswatch',title:'Change color'},badge(slot?.label||'?',slot?.color||colorOf(id)));
+  b.dataset.spools=key;b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded',String(spoolsOpen(key)));b.setAttribute('aria-label','Color of '+objectOf(item).name+': '+(slot?.label||'none')+'. Change');
+  b.onclick=e=>{e.stopPropagation();openSpools(b,key,'Color of '+objectOf(item).name,options.slots.filter(s=>s.loaded).map(s=>({spool:s,on:s===slot,note:spoolNote(s),pick:()=>recolor([item],s,id)})),'No spools are loaded.')};return b});
+ if(ids.length>4)shown.push(el('small',{textContent:'+'+(ids.length-4)}));return shown;
+}
+/** The project colour that stands for a spool, made when it is first needed. */
+function spoolColor(slot,item){
+ const same=ui.extra.find(e=>ui.colors[e.id]===slot.id&&shownAs(item,e.id)===e.id);if(same)return same.id;
+ const busy=new Set(ui.items.flatMap(i=>[...rawColors(i),...Object.entries(i.as||{}).flat().map(Number)]));let c=ui.extra.find(e=>!busy.has(e.id));
+ if(!c){const id=Math.max(32,...ui.extra.map(e=>e.id))+1;if(id>63){toast('This project uses too many colors.');return null}c={id};ui.extra.push(c)}
+ c.name='Color '+(c.id-32);c.hex=slot.color||null;ui.colors[c.id]=slot.id;return c.id;
+}
+/** Print objects from another spool: one of their colours, or the whole object except what is painted on it. */
+function recolor(items,slot,from=null){
+ if(busyJob)return toast('Wait until slicing is done.');if(!items.length)return;
+ for(const i of items){const old=from==null?[...new Set(solids(objectOf(i)).map(p=>shownAs(i,p.color)))]:[from],to=spoolColor(slot,i);if(to==null)return;const as={...i.as};for(const id of rawColors(i))if(old.includes(shownAs(i,id))){if(id===to)delete as[id];else as[id]=to}if(Object.keys(as).length)i.as=as;else delete i.as}
+ oneSource(slot);commit();
+}
+/** The external spool and the box cannot feed the same print: move the plate's other colours to the source just picked. */
+function oneSource(slot){
+ const other=usedColors().filter(c=>{const s=slotOf(ui.colors[c.id]);return s&&!!s.external!==!!slot.external});if(!other.length)return;const pool=options.slots.filter(s=>s.loaded&&!s.external),free=pool.filter(s=>s!==slot),moved=new Set();
+ for(const c of other){const from=slotOf(ui.colors[c.id]),to=slot.external||!pool.length?slot:[...free.length?free:pool].sort((a,b)=>distance(from.color,a.color)-distance(from.color,b.color))[0];ui.colors[c.id]=to.id;moved.add(to.label)}
+ toast('The external spool cannot be combined with the box, so the rest of this plate now prints from '+[...moved].join(' and ')+'.');
+}
+/** Spools to paint with. The external spool is alone in a print, so it only counts when there is no box. */
+const paintSpools=()=>{const loaded=options.slots.filter(s=>s.loaded),box=loaded.filter(s=>!s.external);return box.length?box:loaded};
+const pickSpool=slot=>{if(tool==='paint'){if(!paintSpools().includes(slot))return;brush.slot=slot.id;brush.erase=false;render()}else if(chosen().length)recolor(chosen(),slot)};
+
+// ---- colour painting ----
+// A face holds one colour (0 = the part's own) or a split tree like OrcaSlicer's: [sides, special side, child, child, …].
+// Paintings never change once stored: every stroke makes a new one, so undo only has to go back to the old key.
+const brush={slot:null,kind:'brush',size:6,angle:30,erase:false};
+let meshes=new Map(),skins=new Map(),paintings=new Map(),stored=new Set(),paintTimer=0,storing=null,session=null,stroke=null;
+function dropMeshes(all){session=null;stroke=null;if(view)view.live=view.cursor=null;meshes=new Map();for(const s of skins.values())s?.free?.();skins=new Map();if(all){paintings=new Map();stored=new Set();clearTimeout(paintTimer)}}
+function decodeTree(code,colors){let i=code.length;const next=()=>parseInt(code[--i],16),node=()=>{const v=next(),sides=v&3;if(sides){const kids=[];for(let k=0;k<=sides;k++)kids.push(node());return[sides,v>>2,...kids.reverse()]}let n=v>>2;if(n===3){n=next();n=n===15?next()+18:n+3}return n?colors(n):0};return node()}
+function encodeTree(tree,places){const out=[],node=t=>{if(typeof t!=='number'){out.push(t[0]|t[1]<<2);for(let i=t.length-1;i>1;i--)node(t[i]);return}const n=t?places.get(t):0;if(n<3)out.push(n<<2);else if(n<18)out.push(12,n-3);else out.push(12,15,n-18)};node(tree);let text='';for(let i=out.length-1;i>=0;i--)text+=out[i].toString(16).toUpperCase();return text}
+const treeColors=(tree,into)=>{if(typeof tree==='number')into.add(tree);else for(let i=2;i<tree.length;i++)treeColors(tree[i],into)};
+const middle=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+/** The triangles a split makes, in the order OrcaSlicer stores them. */
+function pieces(sides,special,t){const a=t[special],b=t[(special+1)%3],c=t[(special+2)%3];if(sides===1){const m=middle(b,c);return[[a,b,m],[m,c,a]]}if(sides===2){const m=middle(a,b),n=middle(a,c);return[[a,m,n],[m,b,n],[b,c,n]]}const m=middle(a,b),n=middle(b,c),o=middle(c,a);return[[a,m,o],[m,b,n],[n,c,o],[m,n,o]]}
+const faceOf=(v,f,n)=>[0,1,2].map(k=>{const i=f[n*3+k]*3;return[v[i],v[i+1],v[i+2]]});
+
+/** An object's own triangles, with the paint its file came with. */
+function meshOf(o){
+ if(!meshes.has(o.id))meshes.set(o.id,Promise.all(o.parts.map(async(p,index)=>{if(p.subtype!=='normal_part')return null;
+  const data=await binary('/api/slicer/part?id='+project+'&object='+o.id+'&part='+index),size=new DataView(data).getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size))),v=new Float32Array(data,4+size,head.vertices*3),f=new Uint32Array(data,4+size+head.vertices*12,head.faces*3);
+  const s=new Uint8Array(head.faces),t=new Map();for(const [face,code] of Object.entries(head.paint)){const tree=decodeTree(code,n=>n);if(typeof tree==='number')s[face]=tree;else t.set(+face,tree)}return{index,color:p.color,v,f,own:{s,t}}})).then(rows=>{const parts=rows.filter(Boolean);parts.painted=parts.some(p=>p.own.t.size||p.own.s.some(Boolean));return parts}).catch(e=>{meshes.delete(o.id);throw e}));
+ return meshes.get(o.id);
+}
+/** The painting on an item: one {s, t} per solid part. */
+async function paintingOf(item,mesh){
+ const key=item.paint?.key;if(!key)return mesh.map(p=>p.own);if(paintings.has(key))return paintings.get(key);
+ const value=await api('/api/slicer/paint?id='+project+'&key='+key),colors=n=>value.palette[n-1]||0,rows=mesh.map(p=>{const s=new Uint8Array(p.f.length/3),t=new Map(),row=value.parts[p.index];if(row){for(let i=0;i<row.runs.length;i+=3)s.fill(colors(row.runs[i+2]),row.runs[i],row.runs[i]+row.runs[i+1]);for(const [face,code] of Object.entries(row.trees))t.set(+face,decodeTree(code,colors))}return{s,t}});
+ paintings.set(key,rows);stored.add(key);return rows;
+}
+/** What the 3D view draws for a painted item; null until it is loaded. */
+function skinOf(item){
+ const key=item.paint?.key;if(!key||session?.n===item.n&&session.key===key)return null;if(skins.has(key))return skins.get(key);skins.set(key,null);const all=skins;
+ (async()=>{const mesh=await meshOf(objectOf(item)),rows=await paintingOf(item,mesh);if(skins!==all)return;const skin=view.makeSkin(mesh);rows.forEach((r,i)=>skin.update(i,r));skins.set(key,skin);if(active&&ready())scene()})().catch(e=>{if(skins!==all)return;skins.delete(key);
+  if(/not saved/.test(e.message)){for(const i of ui.items)if(i.paint?.key===key)delete i.paint;toast('The last painting was not saved before the page closed.');save();render()}else setTimeout(()=>{if(skins===all&&active&&ready())scene()},5000)});
+ return null;
+}
+function tidySkins(){const live=new Set(ui.items.map(i=>i.paint?.key));for(const [key,skin] of skins)if(skin&&!live.has(key)){skin.free();skins.delete(key)}
+ if(paintings.size>60){const text=JSON.stringify(ui.items)+past.join()+future.join();for(const key of paintings.keys())if(!text.includes(key))paintings.delete(key)}}
+
+/** Saves the paintings in use on the server. One save runs at a time. */
+function storePaint(){
+ clearTimeout(paintTimer);const id=project,run=async()=>{for(const key of new Set(ui.items.map(i=>i.paint?.key).filter(Boolean))){if(id!==project||stored.has(key)||!paintings.has(key))continue;
+  const used=[...ui.items.find(i=>i.paint?.key===key).paint.used],places=new Map(used.map((c,i)=>[c,i+1])),mesh=await meshOf(objectOf(ui.items.find(i=>i.paint?.key===key))),parts={};
+  paintings.get(key).forEach((row,i)=>{const runs=[],trees={},s=row.s;for(let f=0;f<s.length;){let e=f+1;while(e<s.length&&s[e]===s[f])e++;if(s[f])runs.push(f,e-f,places.get(s[f]));f=e}for(const [face,tree] of row.t)trees[face]=encodeTree(tree,places);parts[mesh[i].index]={runs,trees}});
+  const keep=[...new Set(ui.items.map(i=>i.paint?.key).filter(Boolean))].join(),value=await api('/api/slicer/paint?id='+id+'&key='+key+'&keep='+keep,{palette:used,parts});if(id===project)stored=new Set(value.keys)}};
+ return storing=(storing||Promise.resolve()).catch(()=>{}).then(run);
+}
+
+// A session holds the item being painted: its corners as they stand on the plate and which faces touch.
+function prepare(part,matrix){
+ const {v,f}=part,w=new Float32Array(v.length),n=f.length;for(let i=0;i<v.length;i+=3)for(let c=0;c<3;c++)w[i+c]=v[i]*matrix[0][c]+v[i+1]*matrix[1][c]+v[i+2]*matrix[2][c];
+ if(!part.near){ // neighbours across each edge, with equal corners counted as one
+  const bits=new Uint32Array(v.buffer,v.byteOffset,v.length),mix=(a,b,c)=>{let h=Math.imul(a,73856093)^Math.imul(b,19349663)^Math.imul(c,83492791);h^=h>>>15;h=Math.imul(h,0x2c1b3c6d);return(h^h>>>12)>>>0},room=k=>{let size=16;while(size<k*2)size*=2;return new Int32Array(size).fill(-1)};
+  const same=new Uint32Array(v.length/3),spots=room(same.length);for(let i=0;i<same.length;i++){let h=mix(bits[i*3],bits[i*3+1],bits[i*3+2])&spots.length-1;while(spots[h]>=0){const j=spots[h];if(bits[j*3]===bits[i*3]&&bits[j*3+1]===bits[i*3+1]&&bits[j*3+2]===bits[i*3+2])break;h=h+1&spots.length-1}if(spots[h]<0)spots[h]=i;same[i]=spots[h]}
+  const near=new Int32Array(n).fill(-1),edges=room(n);for(let e=0;e<n;e++){const at=e-e%3,a=same[f[e]],b=same[f[at+(e+1)%3]],low=Math.min(a,b),high=Math.max(a,b);let h=mix(low,high,0)&edges.length-1;for(;;){const o=edges[h];if(o<0){edges[h]=e;break}const from=o-o%3,x=same[f[o]],y=same[f[from+(o+1)%3]];if(Math.min(x,y)===low&&Math.max(x,y)===high&&near[o]<0){near[o]=at/3;near[e]=from/3;break}h=h+1&edges.length-1}}
+  part.near=near}
+ return{part,w,seen:new Int32Array(n/3),stamp:0};
+}
+const placeKey=item=>JSON.stringify(matrixOf(item));
+/** Get an item ready for painting. Safe to call often: it only does what has changed. */
+async function openSession(item){
+ const key=item.paint?.key||'',place=placeKey(item);if(session?.n===item.n&&session.key===key&&session.place===place)return;
+ if(session?.n===item.n&&session.opening===key+place)return;const old=session?.n===item.n&&!session.opening?session:null;if(!old)closeSession();
+ const mine=session={n:item.n,key:null,opening:key+place,skin:old?.skin,rows:old?.rows,sides:old?.sides};
+ try{const mesh=await meshOf(objectOf(item));if(session!==mine)return;const rows=await paintingOf(item,mesh);if(session!==mine)return;
+  mine.mesh=mesh;if(!old||old.place!==place)mine.sides=mesh.map(p=>prepare(p,matrixOf(item)));const fresh_=!mine.skin;mine.skin??=view.makeSkin(mesh);rows.forEach((r,i)=>{if(fresh_||mine.rows?.[i]!==r)mine.skin.update(i,r)});mine.rows=rows;mine.key=key;mine.place=place;delete mine.opening;view.live={n:item.n,skin:mine.skin};render();
+ }catch(e){if(session===mine){session=null;toast(e.message);if(tool==='paint')setTool('')}}
+}
+function closeSession(){const s=session;session=null;stroke=null;if(view)view.live=view.cursor=null;if(!s?.skin)return;if(s.key&&!skins.get(s.key))skins.set(s.key,s.skin);else s.skin.free()}
+function startPainting(){
+ if(chosen().length!==1){const first=chosen()[0]||itemsOn()[0];selected=new Set(first?[first.n]:[])}const item=chosen()[0];brush.erase=false;if(!item)return;
+ const spools=paintSpools(),mine=itemColors(item).map(c=>ui.colors[c]);if(!spools.some(s=>s.id===brush.slot)||mine.includes(brush.slot))brush.slot=(spools.find(s=>!mine.includes(s.id))||spools[0])?.id??null;
+}
+function stopPainting(){if(stroke)painter.paintEnd(false);closeSession()}
+
+const away2=(p,a,d,l)=>{const x=p[0]-a[0],y=p[1]-a[1],z=p[2]-a[2],k=l?clamp((x*d[0]+y*d[1]+z*d[2])/l,0,1):0;return(x-d[0]*k)**2+(y-d[1]*k)**2+(z-d[2]*k)**2};
+/** Paint everything within r of the line a–b, splitting triangles along the edge of the brush. */
+function dab(tree,t,a,d,l,r,fine,state){
+ const reach=r*r,near=t.map(p=>away2(p,a,d,l));if(near.every(x=>x<=reach))return state;
+ const c=[0,1,2].map(i=>(t[0][i]+t[1][i]+t[2][i])/3),round=Math.sqrt(Math.max(...t.map(p=>(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2))),mid=away2(c,a,d,l);if(mid>(r+round)**2)return tree;
+ let sides,special,kids;if(typeof tree==='number'){if(tree===state)return tree;
+  const long=[0,1,2].filter(i=>{const p=t[(i+1)%3],q=t[(i+2)%3];return(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2>fine});if(!long.length)return mid<=reach?state:tree;
+  sides=long.length;special=sides===1?long[0]:sides===2?3-long[0]-long[1]:0;kids=Array(sides+1).fill(tree)}else{[sides,special,...kids]=tree}
+ const now=pieces(sides,special,t).map((p,i)=>dab(kids[i],p,a,d,l,r,fine,state));
+ if(typeof now[0]==='number'&&now.every(x=>x===now[0]))return now[0];return typeof tree!=='number'&&now.every((x,i)=>x===kids[i])?tree:[sides,special,...now];
+}
+const normalOf=t=>{const n=cross(sub(t[1],t[0]),sub(t[2],t[0]));return n};
+function rayHit(e){
+ const s=session;if(!s?.skin||s.opening)return null;const place=view.placeOf(s.n);if(!place)return null;const {eye,ray}=view.ray(e),o=sub(eye,place);let best=null;
+ s.sides.forEach(({w,part},side)=>{const f=part.f;for(let i=0;i<f.length;i+=3){const a=f[i]*3,b=f[i+1]*3,c=f[i+2]*3,ax=w[a],ay=w[a+1],az=w[a+2],e1x=w[b]-ax,e1y=w[b+1]-ay,e1z=w[b+2]-az,e2x=w[c]-ax,e2y=w[c+1]-ay,e2z=w[c+2]-az,px=ray[1]*e2z-ray[2]*e2y,py=ray[2]*e2x-ray[0]*e2z,pz=ray[0]*e2y-ray[1]*e2x,k=e1x*px+e1y*py+e1z*pz;if(k<1e-12&&k>-1e-12)continue;const tx=o[0]-ax,ty=o[1]-ay,tz=o[2]-az,u=(tx*px+ty*py+tz*pz)/k;if(u<0||u>1)continue;const qx=ty*e1z-tz*e1y,qy=tz*e1x-tx*e1z,qz=tx*e1y-ty*e1x,v=(ray[0]*qx+ray[1]*qy+ray[2]*qz)/k;if(v<0||u+v>1)continue;const t=(e2x*qx+e2y*qy+e2z*qz)/k;if(t>0&&(!best||t<best.t))best={t,side,face:i/3}}});
+ if(!best)return null;best.point=o.map((v,i)=>v+ray[i]*best.t);best.eye=o;const {w,part}=s.sides[best.side];best.normal=unit(normalOf(faceOf(w,part.f,best.face)));if(dotp(best.normal,ray)>0)best.normal=best.normal.map(v=>-v);best.place=place;return best;
+}
+/** Paint at a hit, or along the way from the one before. */
+function apply(hit,last){
+ const side=session.sides[hit.side],{w,part,seen}=side,f=part.f,row=stroke.rows[hit.side],state=stroke.states[hit.side],changed=[],queue=[hit.face],stamp=++side.stamp;seen[hit.face]=stamp;
+ const set=(face,now)=>{const old=row.t.get(face)??row.s[face];if(now===old)return;if(typeof now==='number'){row.s[face]=now;row.t.delete(face)}else row.t.set(face,now);changed.push(face)};
+ if(brush.kind==='triangle')set(hit.face,state);
+ else if(brush.kind==='fill'){const limit=Math.cos(brush.angle*Math.PI/180)-1e-6;for(let q=0;q<queue.length;q++){const face=queue[q],mine=unit(normalOf(faceOf(w,f,face)));set(face,state);for(let k=0;k<3;k++){const next=part.near[face*3+k];if(next<0||seen[next]===stamp)continue;const n=normalOf(faceOf(w,f,next));if(brush.angle<180&&Math.hypot(...n)>1e-12&&Math.hypot(...mine)>.5&&dotp(unit(n),mine)<limit)continue;seen[next]=stamp;queue.push(next)}}}
+ else{const r=brush.size/2,from=last&&last.side===hit.side?last.point:hit.point,d=sub(hit.point,from),l=dotp(d,d),fine=clamp(r/5,.1,.5)**2;if(from!==hit.point&&seen[last.face]!==stamp){seen[last.face]=stamp;queue.push(last.face)}
+  const flip=dotp(normalOf(faceOf(w,f,hit.face)),sub(hit.eye,hit.point))<0?-1:1;
+  for(let q=0;q<queue.length;q++){const face=queue[q],t=faceOf(w,f,face);if(q>1&&dotp(normalOf(t),sub(hit.eye,t[0]))*flip<0)continue;const c=[0,1,2].map(i=>(t[0][i]+t[1][i]+t[2][i])/3),round=Math.sqrt(Math.max(...t.map(p=>(p[0]-c[0])**2+(p[1]-c[1])**2+(p[2]-c[2])**2)));if(away2(c,from,d,l)>(r+round)**2)continue;
+   set(face,dab(row.t.get(face)??row.s[face],t,from,d,l,r,fine,state));for(let k=0;k<3;k++){const next=part.near[face*3+k];if(next>=0&&seen[next]!==stamp){seen[next]=stamp;queue.push(next)}}}}
+ if(changed.length){stroke.changed=true;session.skin.update(hit.side,row,changed)}
+}
+let waiting=null,frameOn=0;
+function paintFrame(){frameOn=0;const e=waiting;waiting=null;if(!e||tool!=='paint')return;const hit=rayHit(e);view.cursor=hit&&!(e.touch&&!stroke)?{at:hit.point.map((v,i)=>v+hit.place[i]),normal:hit.normal,r:brush.kind==='brush'?brush.size/2:0}:null;if(stroke){if(hit)apply(hit,stroke.last);stroke.last=hit}view.draw()}
+// What the 3D view calls while the paint tool is on.
+const painter={
+ paintDown(e,n){
+  if(busyJob){toast('Wait until slicing is done.');return true}const item=itemsOn().find(i=>i.n===n);if(!item)return false;if(!selected.has(n)||selected.size>1){selected=new Set([n]);render();if(session?.n!==n||session.opening)return true}if(!session||session.opening)return true;
+  const slot=slotOf(brush.slot),erase=brush.erase||e.shiftKey;if(!erase&&!slot?.loaded){toast('Choose a color first.');return true}const before=JSON.stringify([ui.extra,ui.colors]),color=erase?0:spoolColor(slot,item);if(color==null)return true;
+  stroke={before,erase,slot,item,changed:false,last:null,rows:session.rows.map(r=>({s:r.s.slice(),t:new Map(r.t)})),states:session.mesh.map(p=>ui.colors[shownAs(item,p.color)]===slot?.id?0:color)};this.paintMove(e);return true},
+ paintMove(e){waiting={clientX:e.clientX,clientY:e.clientY,touch:e.pointerType==='touch'};if(!frameOn)frameOn=requestAnimationFrame(paintFrame)},
+ paintLeave(){if(view.cursor&&!stroke){waiting=null;view.cursor=null;view.draw()}},
+ paintEnd(keep){
+  if(!stroke)return;if(keep&&waiting){cancelAnimationFrame(frameOn);paintFrame()}const s=stroke;stroke=null;waiting=null;
+  if(!keep||!s.changed||!session){[ui.extra,ui.colors]=JSON.parse(s.before);if(session&&s.changed)session.rows.forEach((r,i)=>session.skin.update(i,r));view.draw();return}
+  usePainting(s.item,s.rows);if(!s.erase)oneSource(s.slot);commit()}
+};
+function usePainting(item,rows){
+ const seen=new Set(solids(objectOf(item)).map(p=>p.color));let any=session.mesh.painted;for(const r of rows){const here=new Set();for(const c of r.s)here.add(c);for(const t of r.t.values())treeColors(t,here);for(const c of here)if(c){seen.add(c);any=true}}
+ session.rows=rows;if(!any){delete item.paint;session.key='';return}
+ const key=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,'0')).join('');paintings.set(key,rows);item.paint={key,used:[...seen]};session.key=key;tidySkins();clearTimeout(paintTimer);paintTimer=setTimeout(()=>storePaint().catch(e=>toast('Could not save the painting: '+e.message)),500);
+}
+function clearPainting(){const item=chosen()[0];if(!session||session.opening||!item||busyJob)return;const rows=session.rows.map(r=>({s:new Uint8Array(r.s.length),t:new Map()}));rows.forEach((r,i)=>session.skin.update(i,r));usePainting(item,rows);commit()}
+function drawPaintPanel(box){
+ const item=chosen()[0];if(item&&!stroke)openSession(item);const loaded=paintSpools(),waitingFor=!session||!!session.opening;box.classList.add('slpaint');
+ const key='paint'+JSON.stringify([loaded.map(s=>[s.id,s.label,s.color]),brush.slot,brush.kind,brush.erase,!item,waitingFor,!!item?.paint||!!session?.mesh?.painted]);if(box.dataset.key===key)return;box.dataset.key=key;
+ if(!item){box.replaceChildren(el('p',{textContent:'Click the model you want to paint.'}));return}
+ const pressed=(b,on)=>{b.setAttribute('aria-pressed',String(on));return b},spoolsRow=el('div',{className:'spools'});spoolsRow.setAttribute('role','group');spoolsRow.setAttribute('aria-label','Paint with');
+ for(const s of loaded){const b=pressed(el('button',{type:'button',title:spoolNote(s)},badge(s.label,s.color)),!brush.erase&&brush.slot===s.id);b.setAttribute('aria-label','Paint with '+s.label);b.onclick=()=>pickSpool(s);spoolsRow.append(b)}
+ const choose=(values,now,pick,label)=>{const seg=el('div',{className:'slseg'});seg.setAttribute('role','group');seg.setAttribute('aria-label',label);for(const [value,text,tip] of values){const b=pressed(el('button',{type:'button',textContent:text,title:tip}),now===value);b.onclick=()=>{pick(value);render()};seg.append(b)}return seg};
+ const slider=(label,min,max,step,name,unitText)=>{const i=el('input',{type:'range',min,max,step,value:brush[name]}),o=el('output',{textContent:brush[name]+unitText});i.setAttribute('aria-label',label);i.oninput=()=>{brush[name]=+i.value;o.textContent=brush[name]+unitText};return el('div',{className:'line'},el('span',{textContent:label}),i,o)};
+ const clear=el('button',{type:'button',textContent:'Clear painting',disabled:waitingFor||!(item.paint?session?.mesh&&!(session.rows||[]).every(r=>!r.t.size&&!r.s.some(Boolean)):session?.mesh?.painted)});clear.onclick=clearPainting;
+ box.replaceChildren(spoolsRow,choose([[false,'Paint','Paint with the chosen spool'],[true,'Erase','Back to the object’s own color. Or hold Shift while painting']],brush.erase,v=>{brush.erase=v},'Mode'),
+  choose([['brush','Brush','Paint freely'],['fill','Fill','Color a whole surface up to its edges'],['triangle','Triangle','Color one triangle of the model']],brush.kind,v=>{brush.kind=v},'Tool'),
+  ...brush.kind==='brush'?[slider('Size',1,40,.5,'size',' mm')]:brush.kind==='fill'?[slider('Edge',1,180,1,'angle','°')]:[],el('div',{className:'line'},clear),
+  el('p',{textContent:waitingFor?'Getting the model ready…':brush.kind==='fill'?'Fill stops where the surface bends more than this. 180° fills the whole part.':matchMedia('(pointer:coarse)').matches?'Paint with one finger. Turn the view from the empty space; use two fingers to zoom.':'Drag on the model to paint. Right-drag, or drag the empty space, to turn the view.'}));
+}
+
 // ---- actions ----
-function newProject(){++epoch;const {printer:p,profile,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,plate,filaments,filamentSettings};if(options)useProfile(defaultId());project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();view.clear();setMode('model');save()}
+function newProject(){++epoch;const {printer:p,profile,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,plate,filaments,filamentSettings};if(options)useProfile(defaultId());project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();dropMeshes(true);view.clear();setMode('model');save()}
 /** Show a project that just got its first or next model. The old plate stays until the new one exists. */
 function adopt(id){if(id!==project){if(project)newProject();project=ui.project=id}}
 const picker={fresh:false,run:0};
@@ -696,7 +876,7 @@ async function addFiles(files,fresh=false){
 async function removeSource(source){try{const value=await api('/api/slicer',{action:'remove',project,file:source.file});if(value.project){ui.known=ui.known.filter(k=>!k.startsWith(source.file+':'));sliced='';setMode('model');follow()}else $id('slNew').onclick()}catch(e){toast(e.message)}}
 async function startSlice(){
  try{if(busyJob){await api('/api/slicer',{action:'cancel',project});return}
-  if(!ready()||uploading)return;showError('');setMode('model');const body=request_(),mark=signature();$id('slGo').disabled=true;projectState=await api('/api/slicer',{action:'slice',...body});sliced=mark;save();follow();
+  if(!ready()||uploading)return;showError('');setMode('model');const body=request_(),mark=signature();$id('slGo').disabled=true;await storePaint();projectState=await api('/api/slicer',{action:'slice',...body});sliced=mark;save();follow();
  }catch(e){showError(e.message);render()}
 }
 window.openInSlicer=async (file,printer='')=>{toast('Opening the model…');try{const value=await api('/api/slicer',{action:'open',file});ui={...freshUi(),printer:printer||ui?.printer||'',project:value.project};sliced='';save();location.hash='slice='+value.project}catch(e){toast(e.message)}};
@@ -882,7 +1062,7 @@ async function startFile(){
 // ---- 3D view (WebGL 2, drawn only when something changes) ----
 function createViewer(canvas){
  const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});
- const api={mode:'model',lift:8,side:40,shift:0,colorBy:'feature',first:0,limit:0,hidden:0,shares:[],tool:'',selected:new Set(),on:{},colorOf:()=>NEUTRAL,draw(){},clear(){geometry=new Map()},look(){},load,setScene(){},loadPaths(){},foot};
+ const api={mode:'model',lift:8,side:40,shift:0,colorBy:'feature',first:0,limit:0,hidden:0,shares:[],tool:'',selected:new Set(),on:{},live:null,cursor:null,makeSkin:()=>({update(){},free(){}}),placeOf:()=>null,ray:()=>({eye:[0,0,0],ray:[0,0,-1]}),colorOf:()=>NEUTRAL,draw(){},clear(){geometry=new Map()},look(){},load,setScene(){},loadPaths(){},foot};
  let geometry=new Map(),placed=[],tower=null,bed={x:0,y:0,width:270,depth:270,height:256,exclude:[]},paths=null,bedKey='',frame=0,moving=false,settling=0;
  const camera={yaw:-.5,pitch:.75,distance:520,target:[135,135,10]},feet=new Map();
  const rays=Array.from({length:200},(_,i)=>{const z=1-2*(i+.5)/200,r=Math.sqrt(1-z*z),a=i*2.399963;return[r*Math.cos(a),r*Math.sin(a),z]});
@@ -900,6 +1080,19 @@ function createViewer(canvas){
  const program=(vs,fs)=>{const p=gl.createProgram();for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\nprecision highp int;\n'+src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(p,s)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const name=gl.getActiveUniform(p,i).name.replace('[0]','');u[name]=gl.getUniformLocation(p,name)}return{p,u}};
  const shade='vec3 light(vec3 c,vec3 n,vec3 eye){float d=max(dot(n,normalize(vec3(-.35,-.5,.8))),0.)*.62+max(dot(n,normalize(vec3(.8,.3,.35))),0.)*.24;float rim=pow(1.-abs(dot(n,eye)),3.)*.12;return c*(.34+d)+vec3(.045+rim);}';
  const solid=program('layout(location=0) in vec3 a;uniform mat4 mvp;uniform mat3 turn;uniform vec3 offset;out vec3 w;void main(){w=turn*a+offset;gl_Position=mvp*vec4(w,1.);}','in vec3 w;uniform vec3 color,eye;uniform vec4 tint;out vec4 o;'+shade+'void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w)));vec3 e=normalize(eye-w);if(dot(n,e)<0.)n=-n;o=vec4(mix(light(color,n,e),tint.rgb,tint.a),1.);}');
+ // Painted models: one colour number per corner; 255 hides a face whose split pieces are drawn instead.
+ const painted=program('layout(location=0) in vec3 a;layout(location=1) in float s;uniform mat4 mvp;uniform mat3 turn;uniform vec3 offset;uniform vec3 table[64];uniform vec3 own;out vec3 w;flat out vec3 c;void main(){int k=int(s+.5);w=turn*a+offset;c=k==0?own:table[k&63];gl_Position=k==255?vec4(2.,2.,2.,1.):mvp*vec4(w,1.);}','in vec3 w;flat in vec3 c;uniform vec3 eye;uniform vec4 tint;out vec4 o;'+shade+'void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w)));vec3 e=normalize(eye-w);if(dot(n,e)<0.)n=-n;o=vec4(mix(light(c,n,e),tint.rgb,tint.a),1.);}');
+ api.makeSkin=mesh=>{
+  const make=()=>{const vao=gl.createVertexArray(),at=gl.createBuffer(),color=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,at);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,color);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.UNSIGNED_BYTE,false,0,0);gl.bindVertexArray(null);return{vao,at,color,count:0}};
+  const parts=mesh.map(({v,f,color})=>{const whole=make(),split=make(),corners=new Float32Array(f.length*3);for(let i=0;i<f.length;i++){const k=f[i]*3;corners[i*3]=v[k];corners[i*3+1]=v[k+1];corners[i*3+2]=v[k+2]}whole.count=f.length;const states=new Uint8Array(f.length);gl.bindBuffer(gl.ARRAY_BUFFER,whole.at);gl.bufferData(gl.ARRAY_BUFFER,corners,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,whole.color);gl.bufferData(gl.ARRAY_BUFFER,states,gl.DYNAMIC_DRAW);return{v,f,own:color,whole,split,states,chunks:new Map()}});
+  const flatten=(tree,t,at,color)=>{if(typeof tree==='number'){at.push(...t[0],...t[1],...t[2]);color.push(tree,tree,tree)}else pieces(tree[0],tree[1],t).forEach((p,i)=>flatten(tree[i+2],p,at,color))};
+  return{parts,
+   update(index,row,faces=null){const p=parts[index];let low=Infinity,high=-1,cut=false;const one=f=>{const tree=row.t.get(f);p.states.fill(tree?255:row.s[f],f*3,f*3+3);if(f<low)low=f;if(f>high)high=f;if(tree){if(p.chunks.get(f)?.tree!==tree){const at=[],color=[];flatten(tree,faceOf(p.v,p.f,f),at,color);p.chunks.set(f,{tree,at:new Float32Array(at),color:new Uint8Array(color)});cut=true}}else if(p.chunks.delete(f))cut=true};
+    if(faces)for(const f of faces)one(f);else for(let f=0;f<row.s.length;f++)one(f);if(high<0)return;gl.bindBuffer(gl.ARRAY_BUFFER,p.whole.color);gl.bufferSubData(gl.ARRAY_BUFFER,low*3,p.states,low*3,(high-low+1)*3);
+    if(cut){let n=0;for(const c of p.chunks.values())n+=c.color.length;const at=new Float32Array(n*3),color=new Uint8Array(n);n=0;for(const c of p.chunks.values()){at.set(c.at,n*3);color.set(c.color,n);n+=c.color.length}p.split.count=n;gl.bindBuffer(gl.ARRAY_BUFFER,p.split.at);gl.bufferData(gl.ARRAY_BUFFER,at,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,p.split.color);gl.bufferData(gl.ARRAY_BUFFER,color,gl.DYNAMIC_DRAW)}
+    api.draw()},
+   free(){for(const p of parts)for(const m of [p.whole,p.split]){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.at);gl.deleteBuffer(m.color)}parts.length=0}}};
+ api.placeOf=n=>placed.find(p=>p.n===n)?.offset||null;api.ray=e=>rayAt(e);
  const lines=program('layout(location=0) in vec3 a;uniform mat4 mvp;void main(){gl_Position=mvp*vec4(a,1.);}','uniform vec4 color;out vec4 o;void main(){o=vec4(color.rgb*color.a,color.a);}');
  const beads=program('layout(location=0) in vec3 a;layout(location=1) in vec4 line;layout(location=2) in vec4 info;uniform mat4 mvp;uniform float shift;uniform vec3 table[32];uniform bool byFeature;uniform int hidden;flat out vec3 c;out vec3 n;out vec3 w;void main(){vec2 p=line.xy*.01-shift,q=line.zw*.01-shift,d=q-p;float len=length(d);d=len>1e-5?d/len:vec2(1,0);vec2 s=vec2(-d.y,d.x);float wide=info.y*.005,high=info.z*.01;vec2 at=mix(p,q,a.x)+d*(a.x*2.-1.)*wide*.5+s*a.y*wide;w=vec3(at,info.x*.01-high*(1.-a.z));int feature=int(info.w)&255,tool=int(info.w)>>8;c=table[byFeature?feature:tool];n=a.z>.5?vec3(s*a.y*.35,1.):vec3(s*a.y,.25);gl_Position=(hidden>>feature&1)==1?vec4(2.,2.,2.,1.):mvp*vec4(w,1.);}','flat in vec3 c;in vec3 n;in vec3 w;uniform vec3 eye;out vec4 o;'+shade+'void main(){o=vec4(light(c,normalize(n),normalize(eye-w)),1.);}');
  // One bead: a top strip and two sides. x = along the line, y = side, z = top or bottom.
@@ -921,16 +1114,20 @@ function createViewer(canvas){
  const AXES=[[1,0,0],[0,1,0],[0,0,1]],RING=[[.9,.28,.3],[.19,.64,.42],[.24,.55,1]];
  function ring(){const mine=placed.filter(p=>api.selected.has(p.n));if(api.tool!=='rotate'||!mine.length||api.mode!=='model')return null;const x0=Math.min(...mine.map(p=>p.x-p.f.w/2)),x1=Math.max(...mine.map(p=>p.x+p.f.w/2)),y0=Math.min(...mine.map(p=>p.y-p.f.d/2)),y1=Math.max(...mine.map(p=>p.y+p.f.d/2)),h=Math.max(...mine.map(p=>p.f.h));return hold?.ring||{c:[(x0+x1)/2,(y0+y1)/2,h/2],r:Math.hypot(x1-x0,y1-y0,h)/2+6}}
  const circle=(g,a)=>Array.from({length:73},(_,i)=>{const t=i*Math.PI/36,u=AXES[(a+1)%3],v=AXES[(a+2)%3];return[0,1,2].map(k=>g.c[k]+g.r*(Math.cos(t)*u[k]+Math.sin(t)*v[k]))});
+ const tintOf=(item,chosen)=>item.state==='out'?[.9,.15,.12,.6]:chosen&&api.tool!=='paint'?[1,1,1,.14]:item.state==='touch'&&api.tool!=='paint'?[.95,.7,.1,.35]:[0,0,0,0];
  function paint(){frame=0;const ratio=Math.min(2,window.devicePixelRatio||1),w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const dark=document.documentElement.dataset.theme==='dark',{eye,mvp}=lens();gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(lines.p);gl.uniformMatrix4fv(lines.u.mvp,false,mvp);const tone=dark?[1,1,1]:[.1,.13,.2];gl.depthMask(false);sketch(bedParts[0],[...tone,dark?.09:.08],gl.TRIANGLES);sketch(bedParts[1],[...tone,dark?.14:.1]);sketch(bedParts[2],[...tone,dark?.4:.3]);if(bedParts[3].length)sketch(bedParts[3],[.9,.25,.2,.18],gl.TRIANGLES);gl.depthMask(true);
   if(api.mode==='layers'&&paths){gl.useProgram(beads.p);gl.uniformMatrix4fv(beads.u.mvp,false,mvp);gl.uniform3f(beads.u.eye,...eye);gl.uniform1f(beads.u.shift,paths.offset);const feature=api.colorBy==='feature';gl.uniform1i(beads.u.byFeature,feature?1:0);gl.uniform1i(beads.u.hidden,feature?api.hidden:0);const table=(feature?[...FEATURE_COLORS,...Array(32).fill(NEUTRAL)].slice(0,32):paths.colors).flatMap(rgb);gl.uniform3fv(beads.u.table,table);
    const count=api.limit-api.first,step=moving?Math.max(1,Math.ceil(count/350000)):1,from=api.first*16;gl.bindVertexArray(pathArray);gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.vertexAttribPointer(1,4,gl.UNSIGNED_SHORT,false,16*step,from);gl.vertexAttribPointer(2,4,gl.UNSIGNED_SHORT,false,16*step,from+8);gl.drawArraysInstanced(gl.TRIANGLES,0,18,Math.floor(count/step));gl.bindVertexArray(null);return}
   gl.useProgram(solid.p);gl.uniformMatrix4fv(solid.u.mvp,false,mvp);gl.uniform3f(solid.u.eye,...eye);
-  for(const item of placed){gl.uniformMatrix3fv(solid.u.turn,false,item.matrix.flat());gl.uniform3f(solid.u.offset,...item.offset);const chosen=api.selected.has(item.n);gl.uniform4f(solid.u.tint,...item.state==='out'?[.9,.15,.12,.6]:chosen?[1,1,1,.14]:item.state==='touch'?[.95,.7,.1,.35]:[0,0,0,0]);for(const part of geometry.get(item.id)?.parts||[]){gl.bindVertexArray(part.vao);for(const [color,start,count] of part.groups){gl.uniform3f(solid.u.color,...rgb(api.colorOf(color)));gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,start*4)}}}
+  const skinFor=item=>api.live?.n===item.n?api.live.skin:item.skin;for(const item of placed){if(skinFor(item))continue;gl.uniformMatrix3fv(solid.u.turn,false,item.matrix.flat());gl.uniform3f(solid.u.offset,...item.offset);const chosen=api.selected.has(item.n);gl.uniform4f(solid.u.tint,...tintOf(item,chosen));for(const part of geometry.get(item.id)?.parts||[]){gl.bindVertexArray(part.vao);for(const [color,start,count] of part.groups){gl.uniform3f(solid.u.color,...rgb(api.colorOf(item.as?.[color]??color)));gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,start*4)}}}
+  if(placed.some(skinFor)){gl.useProgram(painted.p);gl.uniformMatrix4fv(painted.u.mvp,false,mvp);gl.uniform3f(painted.u.eye,...eye);for(const item of placed){const skin=skinFor(item);if(!skin)continue;const shown=id=>rgb(api.colorOf(item.as?.[id]??id)),table=[];for(let i=0;i<64;i++)table.push(...shown(i));
+    gl.uniform3fv(painted.u.table,table);gl.uniformMatrix3fv(painted.u.turn,false,item.matrix.flat());gl.uniform3f(painted.u.offset,...item.offset);gl.uniform4f(painted.u.tint,...tintOf(item,api.selected.has(item.n)));for(const p of skin.parts){gl.uniform3f(painted.u.own,...shown(p.own));for(const m of [p.whole,p.split])if(m.count){gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.count)}}}}
   gl.useProgram(lines.p);gl.uniformMatrix4fv(lines.u.mvp,false,mvp);const mark=dark?[1,1,1,.85]:[.06,.32,.73,.9];
   for(const item of placed)if(api.selected.has(item.n)){const {w:a,d:b,h:c}=item.f,k=corners(item.x-a/2-.5,item.y-b/2-.5,0,item.x+a/2+.5,item.y+b/2+.5,c+.5),out=[];for(let i=0;i<24;i+=2){const p=k[EDGES[i]],q=k[EDGES[i+1]];for(const [s,e] of [[p,q],[q,p]])out.push(...s,...s.map((v,n)=>v+(e[n]-v)*.22))}sketch(out,mark)}
   if(tower){const k=corners(tower.x,tower.y,0,tower.x+tower.w,tower.y+tower.d,tower.h),on=api.selected.has(TOWER),color=tower.state==='out'?[.9,.2,.15]:tower.state==='touch'?[.95,.7,.1]:[.1,.62,.5];gl.depthMask(false);sketch(FACES.flatMap(i=>k[i]),[...color,on?.5:.32],gl.TRIANGLES);gl.depthMask(true);sketch(EDGES.flatMap(i=>k[i]),on?mark:[...color,.9])}
+  if(api.tool==='paint'&&api.cursor?.r){const {at,normal,r}=api.cursor,u=unit(cross(normal,Math.abs(normal[2])<.9?[0,0,1]:[1,0,0])),v=cross(normal,u),out=[];for(let i=0;i<48;i++)for(const k of [i,i+1]){const t=k*Math.PI/24;out.push(...at.map((c,n)=>c+normal[n]*.1+r*(Math.cos(t)*u[n]+Math.sin(t)*v[n])))}gl.disable(gl.DEPTH_TEST);sketch(out.map((c,i)=>c-normal[i%3]*.15),[0,0,0,.8]);sketch(out,[1,1,1,.95]);gl.enable(gl.DEPTH_TEST)}
   const g=ring();if(g){gl.disable(gl.DEPTH_TEST);for(let a=0;a<3;a++){const pts=circle(g,a),active=hold?.axis===a||hover===a;for(const grow of active?[1,1.012,1.024]:[1,1.008])sketch(pts.slice(1).flatMap((p,i)=>[...pts[i],...p]).map((v,i)=>g.c[i%3]+(v-g.c[i%3])*grow),[...RING[a],hold&&!active?.2:.95])}gl.enable(gl.DEPTH_TEST)}
   gl.bindVertexArray(null)}
  api.draw=()=>{if(!frame)frame=requestAnimationFrame(paint)};
@@ -951,25 +1148,28 @@ function createViewer(canvas){
  const angleOn=(e,h)=>{const n=AXES[h.axis];h.flat??=Math.abs(dotp(unit(sub(lens().eye,h.ring.c)),n))<.3;if(h.flat){const k=dotp([...h.along,0],[...h.along,0]);return k?((e.clientX-h.at[0])*h.along[0]+(e.clientY-h.at[1])*h.along[1])/k:null}const p=onPlane(e,h.ring.c,n);if(!p)return null;const v=sub(p,h.ring.c);return Math.atan2(dotp(v,AXES[(h.axis+2)%3]),dotp(v,AXES[(h.axis+1)%3]))};
  const pointers=new Map();let travelled=0,hold=null,hover=null,down=null;
  const settle=()=>{moving=true;clearTimeout(settling);settling=setTimeout(()=>{moving=false;api.draw()},180);api.draw()};
- canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true});try{canvas.setPointerCapture(e.pointerId)}catch{}pointers.set(e.pointerId,[e.clientX,e.clientY]);travelled=0;down=null;if(pointers.size>1){if(hold?.moved)api.on.drop?.();hold=null;return}if(api.mode!=='model'||e.button)return;
+ canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true});try{canvas.setPointerCapture(e.pointerId)}catch{}pointers.set(e.pointerId,[e.clientX,e.clientY]);travelled=0;down=null;if(pointers.size>1){if(hold?.kind==='paint')api.on.paintEnd(false);else if(hold?.moved)api.on.drop?.();hold=null;return}if(api.mode!=='model'||e.button)return;
+  if(api.tool==='paint'){const n=pick(e)?.n;if(n!=null&&n!==TOWER&&api.on.paintDown(e,n))hold={kind:'paint'};return}
   const spin=pickRing(e);if(spin){hold={kind:'spin',...spin,start:api.on.turns()};hold.from=angleOn(e,hold);return}
   const hit=pick(e);down={hit,more:e.ctrlKey||e.metaKey||e.shiftKey};if(!hit||api.tool==='lay'||down.more)return;
   if(e.pointerType==='touch'&&!api.on.isSelected(hit.n))return;if(!api.on.isSelected(hit.n)){api.on.select(hit.n,false);down.picked=true}const p=onPlane(e,[0,0,Math.min(hit.point[2],bed.height)],[0,0,1]);if(p)hold={kind:'move',from:p,z:hit.point[2],start:api.on.grab()}});
- canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if(!old){const a=api.mode==='model'&&api.tool==='rotate'?pickRing(e)?.axis??null:null;if(a!==hover){hover=a;canvas.style.cursor=a==null?'':'grab';api.draw()}return}
+ canvas.addEventListener('pointermove',e=>{const old=pointers.get(e.pointerId);if(!old&&api.mode==='model'&&api.tool==='paint'){api.on.paintMove(e);return}if(!old){const a=api.mode==='model'&&api.tool==='rotate'?pickRing(e)?.axis??null:null;if(a!==hover){hover=a;canvas.style.cursor=a==null?'':'grab';api.draw()}return}
   const dx=e.clientX-old[0],dy=e.clientY-old[1],before=[...pointers.values()].map(p=>[...p]);pointers.set(e.pointerId,[e.clientX,e.clientY]);travelled+=Math.abs(dx)+Math.abs(dy);
+  if(hold?.kind==='paint'){api.on.paintMove(e);return}
   if(hold){if(travelled<4&&!hold.moved)return;hold.moved=true;if(hold.kind==='move'){const p=onPlane(e,[0,0,hold.z],[0,0,1]);if(p)api.on.drag(hold.start,p[0]-hold.from[0],p[1]-hold.from[1])}else{const a=angleOn(e,hold);if(a!=null&&hold.from!=null){let turn=a-hold.from;if(!e.shiftKey)turn=Math.round(turn/(Math.PI/36))*Math.PI/36;api.on.spin(hold.start,AXES[hold.axis],Math.atan2(Math.sin(turn),Math.cos(turn)))}}return}
   const pan=(x,y)=>{const l=lens(),k=camera.distance/canvas.clientHeight*2/l.f;for(let i=0;i<3;i++)camera.target[i]+=(-l.right[i]*x+l.up[i]*y)*k;camera.target[2]=clamp(camera.target[2],-20,bed.height)};
   if(pointers.size>1){const now=[...pointers.values()],gap=p=>Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);camera.distance=clamp(camera.distance*gap(before)/Math.max(1,gap(now)),15,2500);pan(dx/2,dy/2)}
-  else if(e.buttons&6||e.shiftKey)pan(dx,dy);else{camera.yaw-=dx*.008;camera.pitch=clamp(camera.pitch+dy*.008,-.6,1.55)}settle()});
- for(const name of ['pointerup','pointercancel'])canvas.addEventListener(name,e=>{pointers.delete(e.pointerId);const was=hold;hold=null;if(was?.moved){api.on.drop();return}if(name==='pointercancel'||travelled>=6||pointers.size||api.mode!=='model')return;
+  else if(e.buttons&(api.tool==='paint'&&api.mode==='model'?4:6)||e.shiftKey)pan(dx,dy);else{camera.yaw-=dx*.008;camera.pitch=clamp(camera.pitch+dy*.008,-.6,1.55)}settle()});
+ for(const name of ['pointerup','pointercancel'])canvas.addEventListener(name,e=>{pointers.delete(e.pointerId);const was=hold;hold=null;if(was?.kind==='paint'){api.on.paintEnd(name==='pointerup');return}if(api.tool==='paint'&&api.mode==='model')return;if(was?.moved){api.on.drop();return}if(name==='pointercancel'||travelled>=6||pointers.size||api.mode!=='model')return;
   if(e.button===2){api.on.menu(pick(e)?.n??null,e.clientX,e.clientY);return}if(e.button||!down||was?.kind==='spin')return;if(api.tool==='lay'){if(down.hit&&down.hit.n!==TOWER)api.on.lay(down.hit.n,down.hit.normal);return}if(!down.picked)api.on.select(down.hit?.n??null,down.more)});
+ canvas.addEventListener('pointerleave',()=>{if(api.tool==='paint')api.on.paintLeave()});
  canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();camera.distance=clamp(camera.distance*Math.exp(e.deltaY*(e.deltaMode?.03:.0011)),15,2500);settle()},{passive:false});
  api.screen=(x,y,z)=>{const m=lens().mvp,r=canvas.getBoundingClientRect(),w=m[3]*x+m[7]*y+m[11]*z+m[15];return[r.left+((m[0]*x+m[4]*y+m[8]*z+m[12])/w+1)/2*r.width,r.top+(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/w)/2*r.height]};
  return api;
 }
 window.createModelViewer=createViewer; // the Tools page shows its models the same way
 // Lets automated checks read the plate without guessing pixels.
-window.slicerState=()=>({ui,mode,tool,scope,selected:[...selected],trouble:[...trouble],screen:view?.screen,fresh:fresh(),busy:busyJob});
+window.slicerState=()=>({ui,mode,tool,scope,selected:[...selected],trouble:[...trouble],screen:view?.screen,place:view?.placeOf,brush,painting:session&&{n:session.n,ready:!session.opening,rows:session.rows},colors:model&&options?usedColors():[],fresh:fresh(),busy:busyJob});
 // The router may already have run before this file loaded; otherwise it opens the page once printers are known.
 if(location.hash.startsWith('#slice')&&printerList.length)showSlicer();
 })();

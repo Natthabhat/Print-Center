@@ -82,6 +82,17 @@ def remap_paint(paint, states):
     return result
 
 
+def unpack_paint(row, faces):
+    """Painting saved by the page, as {face: code}. Its states are places in the painting's palette."""
+    if not row: return {}
+    paint, runs = {}, row['runs']
+    for first, count, state in zip(runs[::3], runs[1::3], runs[2::3]):
+        code = encode_paint(state)
+        for face in range(first, min(first + count, faces)): paint[face] = code
+    paint.update((int(face), code) for face, code in row['trees'].items() if int(face) < faces)
+    return paint
+
+
 def paint_states(paint):
     states = set()
     for code in set(paint.values()): states |= tree_states(decode_paint(code))
@@ -493,6 +504,8 @@ RELS = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://sche
 def write_3mf(path, objects, slots):
     """Write [{'name', 'parts', 'matrix': 3x3, 'places': [[x, y]], 'settings': {}}] with every colour renumbered to its printer slot (1-based).
 
+    An object's own 'slots' replace the shared ones; the paint of a 'slotted' part is numbered already.
+
     A place is where the middle of the object's outline goes on the plate; its lowest point always sits on it.
     """
     from xml.sax.saxutils import quoteattr
@@ -504,17 +517,18 @@ def write_3mf(path, objects, slots):
             out.write(b'<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
                       b'<metadata name="Application">BambuStudio-02.00.00.00</metadata><resources>')
             for obj in objects:
+                own = obj.get('slots', slots)
                 turn = np.array(obj['matrix'], np.float64)
                 turned = [(part, part['v'] @ turn) for part in obj['parts']]
                 solid = np.concatenate([v for part, v in turned if part['subtype'] == 'normal_part'])
                 low, high = solid.min(0), solid.max(0)
                 shift = np.array([(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]])
-                main = slots.get(next(p['color'] for p in obj['parts'] if p['subtype'] == 'normal_part'), 1)
+                main = own.get(next(p['color'] for p in obj['parts'] if p['subtype'] == 'normal_part'), 1)
                 components, rows = [], []
                 for part, v in turned:
                     number += 1
-                    slot = slots.get(part['color'], main)
-                    paint = remap_paint(part['paint'], slots) if part['paint'] else {}
+                    slot = own.get(part['color'], main)
+                    paint = part['paint'] if part.get('slotted') else remap_paint(part['paint'], own)
                     out.write(b'<object id="%d" type="model"><mesh><vertices>' % number)
                     v = v - shift
                     for k in range(0, len(v), 50000):
@@ -529,9 +543,9 @@ def write_3mf(path, objects, slots):
                         number, part['subtype'], quoteattr(part['name']), slot))
                 number += 1
                 out.write(('<object id="%d" type="model"><components>%s</components></object>' % (number, ''.join(components))).encode())
-                own = ''.join('<metadata key=%s value=%s/>' % (quoteattr(k), quoteattr(str(v))) for k, v in obj['settings'].items())
+                extra = ''.join('<metadata key=%s value=%s/>' % (quoteattr(k), quoteattr(str(v))) for k, v in obj['settings'].items())
                 config.append('<object id="%d"><metadata key="name" value=%s/><metadata key="extruder" value="%d"/>%s%s</object>' % (
-                    number, quoteattr(obj['name']), main, own, ''.join(rows)))
+                    number, quoteattr(obj['name']), main, extra, ''.join(rows)))
                 for x, y in obj['places']:
                     build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f 0" printable="1"/>' % (number, x, y))
             out.write(('</resources><build>%s</build></model>' % ''.join(build)).encode())

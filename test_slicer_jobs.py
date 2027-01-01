@@ -162,6 +162,42 @@ class SlicerTests(unittest.TestCase):
         project = self.slicer.read(self.folder / 'project.json'); self.slicer.write(self.folder / 'project.json', {**project, 'sources': [{'file': '9.3mf', 'name': 'a.3mf'}]})
         self.assertEqual(self.slicer.file_profiles(self.key, 'qidi-q2'), [])
 
+    def test_objects_keep_their_own_colours_and_paint(self):
+        key, good = 'a' * 32, {'palette': [1, 33], 'parts': {'0': {'runs': [0, 1, 2], 'trees': {'1': '8C03'}}}}
+        self.assertEqual(self.slicer.save_paint(self.key, key, good), {'keys': [key]})
+        self.assertEqual(self.slicer.paint(self.key, key), good)
+        self.run_slice(objects=[thing(colors={'1': 34}), thing(x=80, paint=key)], colors={'1': 1, '2': 0, '33': 0, '34': 1})
+        job = json.loads((self.folder / 'job.json').read_text())
+        self.assertEqual([(o.get('colors'), o.get('paint')) for o in job['objects']], [({'1': 34}, None), (None, key)])
+        self.assertEqual(job['colors'], {'1': 1, '2': 0, '33': 0, '34': 1})
+        for bad in ({'paint': 'b' * 32}, {'paint': '../x'}, {'paint': 7}, {'colors': {'1': 64}}, {'colors': {'x': 1}}, {'colors': [1]}):
+            with self.subTest(bad), self.assertRaises(ValueError): self.run_slice(objects=[thing(**bad)])
+        with self.assertRaises(ValueError): self.run_slice(objects=[thing(colors={'1': 40})])  # no spool chosen for it
+        row = lambda **changes: {'palette': [1], 'parts': {'0': {'runs': [], 'trees': {}, **changes}}}
+        for bad in (None, [], {}, {'palette': [0], 'parts': {}}, {'palette': [1], 'parts': {'x': {}}}, row(runs=[0, 1]), row(runs=[0, 1, 2]), row(runs=[-1, 1, 1]), row(runs=[0, True, 1]), row(trees={'0': 'xyz'}), row(trees={'a': '4'})):
+            with self.subTest(bad), self.assertRaises(ValueError): self.slicer.save_paint(self.key, key, bad)
+        for name in ('../../x', '', 'A' * 32):
+            with self.assertRaises(ValueError): self.slicer.save_paint(self.key, name, good)
+
+    def test_old_paintings_are_cleared(self):
+        names = ['%032x' % n for n in range(45)]
+        for name in names: found = self.slicer.save_paint(self.key, name, {'palette': [], 'parts': {}}, [names[0]])['keys']
+        self.assertEqual(len(found), 42); self.assertIn(names[0], found); self.assertIn(names[-1], found)
+
+    def test_part_mesh_is_sent_as_it_was_stored(self):
+        def member(kind, rows, body): return b'\x93NUMPY\x01\x00' + (118).to_bytes(2, 'little') + ("{'descr': '%s', 'fortran_order': False, 'shape': (%d, 3), }" % (kind, rows)).ljust(117).encode() + b'\n' + body
+        (self.folder / 'parts').mkdir()
+        def store(faces):
+            with zipfile.ZipFile(self.folder / 'parts' / '4.npz', 'w') as archive: archive.writestr('v.npy', member('<f4', 3, b'v' * 36)); archive.writestr('f.npy', member('<u4', faces, b'f' * 12))
+        model = json.loads((self.folder / 'model.json').read_text()); model['objects'][0]['parts'][0]['part'] = 4; (self.folder / 'model.json').write_text(json.dumps(model))
+        (self.folder / 'parts' / '4.json').write_text('{"0": "8"}'); store(1)
+        data = self.slicer.part(self.key, '1', '0'); size = int.from_bytes(data[:4], 'little')
+        self.assertEqual(json.loads(data[4:4 + size]), {'vertices': 3, 'faces': 1, 'paint': {'0': '8'}}); self.assertEqual((size % 4, data[4 + size:]), (0, b'v' * 36 + b'f' * 12))
+        for bad in (('1', '1'), ('1', '-1'), ('1', '../x'), ('9', '0')):
+            with self.assertRaises(ValueError): self.slicer.part(self.key, *bad)
+        store(900000)
+        with self.assertRaisesRegex(ValueError, 'too detailed'): self.slicer.part(self.key, '1', '0')
+
     def test_external_spool_is_filament_zero(self):
         self.run_slice(colors={'1': 16, '2': 16}, filaments={'16': self.pla})
         job = json.loads((self.folder / 'job.json').read_text())
