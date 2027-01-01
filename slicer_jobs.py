@@ -3,7 +3,7 @@
 The container has no network and sees only data/slicer. This module writes job.json there and reads back
 state.json, model.json and the finished files; everything it accepts from the browser is checked here.
 """
-import gzip, json, math, os, pathlib, re, secrets, shutil, threading, time, zipfile
+import gzip, html, json, math, os, pathlib, re, secrets, shutil, threading, time, zipfile
 
 PRESETS = pathlib.Path(__file__).parent / 'slicer' / 'presets.json.gz'
 SETTINGS = PRESETS.with_name('settings.json.gz')
@@ -82,6 +82,7 @@ class Slicer:
         self.root = pathlib.Path(root) / 'slicer'
         self.lock = threading.RLock()
         self.sends = {}
+        self.names = {}  # plate names already read from uploaded 3MF files
         self.presets = self.presets_raw = self.settings_schema = None
         self.pages = {}
 
@@ -338,9 +339,36 @@ class Slicer:
         return {'project': key, 'name': project['name'], 'sources': project['sources'], 'library_model': project.get('library_model') or '', 'job': state, 'plan': project.get('plan'), 'send': self.sends.get(key)}
 
     def model(self, key):
-        value = self.read(self.folder(key) / 'model.json')
+        folder = self.folder(key)
+        value = self.read(folder / 'model.json')
         if value is None: raise ValueError('This model is still being read')
-        return value
+        sources = (self.read(folder / 'project.json') or {}).get('sources', [])
+        return {**value, 'plates': [self.plate_names(folder / 'sources' / s['file']) for s in sources]}
+
+    def plate_names(self, path):
+        """What the plates of a 3MF are called in the slicer that saved it: {plate number: name}."""
+        if path.suffix != '.3mf': return {}
+        try: known = (str(path), path.stat().st_mtime_ns)
+        except OSError: return {}
+        if known not in self.names:
+            found = {}
+            try:
+                with zipfile.ZipFile(path) as archive:
+                    name = 'Metadata/model_settings.config'
+                    text = archive.read(name).decode('utf-8', 'replace') if name in archive.namelist() and archive.getinfo(name).file_size <= 32 * 1024 ** 2 else ''
+                for block in text.split('<plate>')[1:]:
+                    values = dict(re.findall(r'<metadata key="(plater_id|plater_name)" value="([^"]*)"', block.split('</plate>')[0]))
+                    title = self.plate_title(html.unescape(values.get('plater_name', '')))
+                    if title and values.get('plater_id', '').isdecimal(): found[str(int(values['plater_id']))] = title
+            except Exception: found = {}  # names are a nicety; the model still opens
+            if len(self.names) > 200: self.names.clear()
+            self.names[known] = found
+        return self.names[known]
+
+    @staticmethod
+    def plate_title(value):
+        """A plate name that is short enough for a label and a file name."""
+        return re.sub(r'[\x00-\x1f\x7f]+', ' ', str(value or '')).strip().encode()[:60].decode('utf-8', 'ignore').strip()
 
     # ---- colour painting ----
     def part(self, key, number, index):
@@ -419,6 +447,9 @@ class Slicer:
             return round(x, 4), round(y, 4)
         sheet = data.get('sheet')
         if sheet is not None and not (type(sheet) is int and 1 <= sheet <= 99): raise ValueError('Invalid plate number')
+        title = data.get('title') or ''
+        if not isinstance(title, str) or len(title) > 200: raise ValueError('Invalid plate name')
+        title = self.plate_title(title)
         tower = data.get('tower')
         if tower is not None:
             if not isinstance(tower, dict): raise ValueError('Invalid prime tower position')
@@ -481,7 +512,7 @@ class Slicer:
             preset = picked.get(slot) or picked[used[0]]
             own = self.checked(profile, 'filament', tuned.get(str(slot)), raw['filament'][preset['id']]) if slot in picked else {}
             rows.append({'preset': preset['id'], 'color': (available.get(slot) or {}).get('color') or '#888888', 'settings': own})
-        plan = {'printer': printer['id'], 'printer_name': printer['name'], 'profile': profile, 'external': external, 'process': data['process'], 'sheet': sheet,
+        plan = {'printer': printer['id'], 'printer_name': printer['name'], 'profile': profile, 'external': external, 'process': data['process'], 'sheet': sheet, 'title': title,
                 'slots': [{'slot': s, 'tool': index[s], 'label': available[s]['label'], 'material': picked[s]['type'], 'color': available[s]['color'], 'preset': picked[s]['name']} for s in used]}
         with self.lock:
             folder = self.folder(key)
@@ -548,12 +579,16 @@ class Slicer:
         path = folder / job['result']['file']
         if job['result']['file'] not in ('print.gcode', 'print.gcode.3mf') or not path.is_file(): raise ValueError('The sliced file is missing. Slice again.')
         # Plates of one project are separate prints, so each needs its own file on the printer.
-        sheet = state['plan'].get('sheet')
-        return path, self.print_name(state['name'], (' plate %d' % sheet if sheet else '') + path.name[len('print'):]), state['plan']
+        sheet, title = state['plan'].get('sheet'), state['plan'].get('title')
+        title = self.file_text(title).strip(' ._') if sheet and title else ''
+        return path, self.print_name(state['name'], (' plate %d' % sheet if sheet else '') + (' ' + title if title else '') + path.name[len('print'):]), state['plan']
+
+    @staticmethod
+    def file_text(value): return re.sub(r'[\x00-\x1f/\\"#%?*:<>|;\']+', '_', str(value or ''))
 
     @staticmethod
     def print_name(name, suffix):
-        stem = re.sub(r'[\x00-\x1f/\\"#%?*:<>|;\']+', '_', str(name or '')).strip(' ._')
+        stem = Slicer.file_text(name).strip(' ._')
         while len((stem + suffix).encode()) > 150: stem = stem[:-1]
         return (stem.strip(' ._') or 'print') + suffix
 

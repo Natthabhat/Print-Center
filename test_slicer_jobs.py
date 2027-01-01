@@ -216,6 +216,21 @@ class SlicerTests(unittest.TestCase):
         self.run_slice()
         with self.assertRaises(ValueError): self.slicer.result(self.key)
 
+    def test_named_plates(self):
+        plate = lambda n, name: '<plate>\n<metadata key="plater_id" value="%d"/>\n<metadata key="plater_name" value="%s"/>\n</plate>' % (n, name)
+        with zipfile.ZipFile(self.folder / 'sources' / '1.3mf', 'w') as z: z.writestr('Metadata/model_settings.config', '<config>' + plate(1, 'S &amp; M') + plate(2, '') + plate(3, 'ฝา/บน') + '</config>')
+        (self.folder / 'sources' / '2.3mf').write_bytes(b'broken')
+        project = self.slicer.read(self.folder / 'project.json')
+        self.slicer.write(self.folder / 'project.json', {**project, 'sources': project['sources'] + [{'file': '1.3mf', 'name': 'a.3mf'}, {'file': '2.3mf', 'name': 'b.3mf'}]})
+        self.assertEqual(self.slicer.model(self.key)['plates'], [{}, {'1': 'S & M', '3': 'ฝา/บน'}, {}])
+        self.run_slice(sheet=3, title='ฝา/บน'); self.finish()
+        self.assertEqual(self.slicer.result(self.key)[1], 'my part plate 3 ฝา_บน.gcode.3mf')
+        self.run_slice(title='alone'); self.finish()
+        self.assertEqual(self.slicer.result(self.key)[1], 'my part.gcode.3mf')
+        self.run_slice(sheet=1, title='ฝ' * 200); self.finish()
+        self.assertLessEqual(len(self.slicer.result(self.key)[1].encode()), 150)
+        with self.assertRaises(ValueError): self.run_slice(sheet=1, title=['x'])
+
     def test_send_runs_once_in_the_background(self):
         self.run_slice(); self.finish(); seen = []
         def upload(source, length, name): seen.append((source.read(), length, name)); return {'filename': name}
