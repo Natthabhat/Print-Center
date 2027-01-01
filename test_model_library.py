@@ -41,5 +41,30 @@ class LibraryTests(unittest.TestCase):
    self.assertEqual([upload('a.3mf',project,p)['kind'] for p in ('','snapmaker-u1','qidi-q2')],['model']*3)
    self.assertEqual(upload('a.gcode.3mf',archive('Metadata/plate_1.gcode'),'qidi-q2')['kind'],'sliced')
    with self.assertRaisesRegex(ValueError,'3MF or a sliced'):upload('a.stl',b'solid','qidi-q2')
+ def test_edited_project_overwrites_its_file(self):
+  key,model=str(uuid.uuid4()),str(uuid.uuid4())
+  class DB:
+   fail=False;row={'id':key,'model_id':model,'archived':False,'filename':'a.3mf','kind':'model','sha256':'old'}
+   def execute(self,sql,args=()):
+    if sql.startswith('UPDATE library_files'):self.row={**DB.row,'bytes':args[0],'sha256':args[1]}
+    return self
+   def fetchone(self):return self.row
+   def commit(self):
+    if DB.fail:raise OSError('database went away')
+  with tempfile.TemporaryDirectory() as temp:
+   lib=ModelLibrary(temp,dsn='');lib.root.mkdir(parents=True,exist_ok=True);lib.db=lambda:contextlib.nullcontext(DB())
+   stored,before,preview=(lib.root/(key+e) for e in ('.bin','.previous','.webp'));stored.write_bytes(b'first');preview.write_bytes(b'picture')
+   edited=pathlib.Path(temp)/'edited.3mf'
+   with zipfile.ZipFile(edited,'w') as z:z.writestr('3D/3dmodel.model','x')
+   with self.assertRaisesRegex(ValueError,'changed in the Model library'):lib.replace(key,edited,'other')
+   DB.fail=True
+   with self.assertRaises(OSError):lib.replace(key,edited,'old')
+   self.assertEqual(stored.read_bytes(),b'first');self.assertTrue(preview.exists());DB.fail=False
+   row=lib.replace(key,edited,'old')
+   self.assertEqual((stored.read_bytes(),before.read_bytes(),preview.exists()),(edited.read_bytes(),b'first',False))
+   self.assertEqual(row['bytes'],edited.stat().st_size);self.assertNotEqual(row['sha256'],'old')
+   edited.write_bytes(b'not a zip')
+   with self.assertRaisesRegex(ValueError,'Invalid 3MF'):lib.replace(key,edited)
+   self.assertEqual([f.name for f in lib.root.iterdir() if f.name.startswith('upload-')],[])
 
 if __name__=='__main__':unittest.main()

@@ -218,6 +218,37 @@ class ModelLibrary:
                 dest.unlink(missing_ok=True);raise
         finally:pathlib.Path(temp).unlink(missing_ok=True)
 
+    def replace(self,key,path,expected=None):
+        """Overwrite a stored 3MF with an edited one. The version before stays on the server as <id>.previous."""
+        key=identifier(key);path=pathlib.Path(path);total=path.stat().st_size
+        if not 0<total<=LIMIT:raise ValueError('The saved file is over the 200 MB library limit')
+        digest=hashlib.sha256()
+        try:
+            with zipfile.ZipFile(path) as archive:
+                entries=archive.infolist()
+                if len(entries)>10000 or sum(i.file_size for i in entries)>512*1024*1024:raise ValueError('The saved file is too large for the library')
+        except zipfile.BadZipFile:raise ValueError('Invalid 3MF archive') from None
+        if shutil.disk_usage(self.root).free<total+512*1024*1024:raise ValueError('Not enough server storage')
+        dest=self.root/(key+'.bin');backup=self.root/(key+'.previous')
+        fd,temp=tempfile.mkstemp(prefix='upload-',dir=self.root)
+        try:
+            with os.fdopen(fd,'wb') as target,path.open('rb') as source:
+                while chunk:=source.read(1024*1024):target.write(chunk);digest.update(chunk)
+            with self.db() as db:
+                row=db.execute('SELECT f.*,m.archived FROM library_files f JOIN library_models m ON m.id=f.model_id WHERE f.id=%s AND f.deleted=false FOR UPDATE OF f',(key,)).fetchone()
+                if not row or row['archived']:raise ValueError('This file is no longer in the Model library')
+                if not row['filename'].lower().endswith('.3mf') or row['kind']!='model' or not dest.is_file():raise ValueError('Only a 3MF project can be overwritten')
+                if expected and row['sha256']!=expected:raise ValueError('This file was changed in the Model library after you opened it. Open it again to edit the latest version.')
+                saved=db.execute('UPDATE library_files SET bytes=%s,sha256=%s WHERE id=%s RETURNING *',(total,digest.hexdigest(),key)).fetchone()
+                db.execute('UPDATE library_models SET updated_at=now() WHERE id=%s',(row['model_id'],))
+                # Files move last; if the database then fails to commit, the old file goes back.
+                backup.unlink(missing_ok=True);os.link(dest,backup);os.replace(temp,dest)
+                try:db.commit()
+                except Exception:os.replace(backup,dest);raise
+            (self.root/(key+'.webp')).unlink(missing_ok=True)
+            return self.row(saved)
+        finally:pathlib.Path(temp).unlink(missing_ok=True)
+
     def delete_file(self,key):
         key=identifier(key)
         with self.db() as db:

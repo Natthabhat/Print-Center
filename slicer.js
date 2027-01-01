@@ -60,7 +60,7 @@ body.slicing header{display:none}@media(max-width:900px){body.slicing header{dis
 .sllayers{right:8px;top:10px;bottom:10px;width:36px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;box-sizing:border-box}.sllayers input[type=range]{writing-mode:vertical-lr;direction:rtl;flex:1;min-height:0;width:20px;accent-color:var(--accent);padding:0;margin:0}.sllayers output{font-size:10.5px;text-align:center;line-height:1.25;font-weight:600}#slicerView .sllayers button{padding:3px 5px;font-size:11px}
 .slmenu{position:fixed;z-index:30;padding:4px;display:grid;min-width:170px;max-height:70vh;overflow-y:auto}.slmenu[hidden]{display:none}#slicerView .slmenu button{background:none;border-color:transparent;text-align:left;padding:7px 10px}#slicerView .slmenu button:hover{background:var(--c2f2f2f)}
 .slstart{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-#slOpenDialog{width:min(560px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:18px;font-size:13px}#slOpenDialog h2{margin:0;font-size:16px}#slOpenDialog h3{margin:18px 0 8px;font-size:13px}#slOpenDialog .notice{margin:6px 0 12px}#slOpenUpload{width:100%}.slfind{display:flex;gap:8px}.slfind input{flex:1}.slfind select{flex:0 1 170px}
+#slSaveDialog{width:min(460px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:20px;font-size:13px}#slSaveDialog h2{margin:0 0 10px;font-size:16px;overflow-wrap:anywhere}#slSaveText p{margin:0 0 10px;line-height:1.55;overflow-wrap:anywhere}#slSaveText .slwarn{margin:0 0 10px}#slSaveBar{width:100%;accent-color:var(--accent)}#slOpenDialog{width:min(560px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:18px;font-size:13px}#slOpenDialog h2{margin:0;font-size:16px}#slOpenDialog h3{margin:18px 0 8px;font-size:13px}#slOpenDialog .notice{margin:6px 0 12px}#slOpenUpload{width:100%}.slfind{display:flex;gap:8px}.slfind input{flex:1}.slfind select{flex:0 1 170px}
 #slOpenList{height:min(42vh,340px);overflow-y:auto;margin:10px -6px 0;padding:0 6px;scrollbar-width:thin}#slOpenList>p{color:var(--muted);line-height:1.5;margin:12px 2px}#slicerView .slfile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px;background:none;border-color:transparent}#slicerView .slfile:hover:not(:disabled),#slicerView .slfile:focus-visible{background:var(--c2f2f2f)}.slfile .thumb{width:44px;height:44px;border-radius:7px;background:var(--c141414);display:grid;place-items:center;flex:none;overflow:hidden;color:var(--muted)}.slfile img{width:100%;height:100%;object-fit:contain}.slfile .who{display:grid;gap:2px;min-width:0;flex:1}.slfile .who>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slfile small{color:var(--muted);font-weight:400}#slOpenMore{width:100%;margin-top:6px}
 :is(#slicerPrint,#printMapping){width:min(720px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow-y:auto;box-sizing:border-box;padding:0 22px 20px;font-size:13px}.slsendhead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;margin:0 -22px 16px;padding:11px 12px 11px 22px;background:var(--panel);border-bottom:1px solid var(--edge)}.slsendhead h2{margin:0;font-size:15px}:is(#slicerPrint,#printMapping) .slsendhead button,:is(#slicerPrint,#printMapping) .slsendname button{background:none;border-color:transparent;padding:5px 9px;color:var(--muted);display:inline-grid;place-items:center}:is(#slicerPrint,#printMapping) .slicon{width:16px;height:16px}
 :is(#slicerPrint,#printMapping) h3{display:flex;align-items:center;gap:12px;font-size:13px;margin:18px 0 9px;color:var(--muted);font-weight:600}:is(#slicerPrint,#printMapping) h3:after{content:"";flex:1;border-top:1px solid var(--edge)}.slsendtop{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:center}.slsendpic{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;background:var(--c141414);overflow:hidden}.slsendpic img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}.slsendpic img[hidden],:is(#slicerPrint,#printMapping) [hidden]{display:none}.slsendinfo{min-width:0}.slsendname{display:flex;align-items:center;gap:4px;min-height:34px}.slsendname b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slsendname input{flex:1;min-width:0}.slsendstats{display:flex;gap:26px;margin-top:6px}.slsendstats span{display:grid;gap:1px}.slsendstats b{font-size:15px}:is(#slicerPrint,#printMapping) small{color:var(--muted);font-weight:400}
@@ -77,7 +77,7 @@ body.slicing header{display:none}@media(max-width:900px){body.slicing header{dis
 const toolButton=(id,name,label)=>`<button type="button" id="${id}" title="${label}" aria-label="${label}" data-icon-name="${name}"></button>`;
 const markup=`
 <div class="sltop"><div class="sltabs" role="tablist"><button type="button" role="tab" id="slModel" aria-selected="true">Prepare</button><button type="button" role="tab" id="slLayers" aria-selected="false">Preview</button></div>
- <input id="slName" maxlength="120" aria-label="Project name" hidden><span class="spacer"></span><button id="slOpen" type="button">Open…</button><button id="slNew" type="button" hidden>New project</button><button type="button" id="slGo" class="primary slgo">Slice plate</button><button type="button" id="slPrint" class="slgo">Print plate</button></div>
+ <input id="slName" maxlength="120" aria-label="Project name" hidden><span class="spacer"></span><button id="slOpen" type="button">Open…</button><button id="slSaveFile" type="button" title="Save to the Model library (Ctrl+S)" hidden>Save</button><button id="slNew" type="button" title="Close this project" hidden>Close</button><button type="button" id="slGo" class="primary slgo">Slice plate</button><button type="button" id="slPrint" class="slgo">Print plate</button></div>
 <div class="slwork" id="slWork">
  <aside class="slside" aria-label="Slicing settings">
   <section class="slpanel"><h2>Printer</h2><div class="slpick"><button type="button" id="slPrinter" aria-haspopup="listbox" aria-expanded="false" aria-controls="slPrinters"></button><div class="slfloat slprinters" id="slPrinters" role="listbox" aria-label="Printer" hidden></div></div><div class="slrow" id="slPlateField"><span>Plate type</span><select id="slPlate" aria-label="Plate type"></select></div><p class="slwarn" id="slPrinterNote" hidden></p></section>
@@ -112,6 +112,8 @@ const markup=`
  <button type="button" class="primary" id="slOpenUpload">Upload from this device</button>
  <h3>Model library</h3><div class="slfind"><input type="search" id="slOpenSearch" placeholder="Search models" aria-label="Search models"><select id="slOpenFolder" aria-label="Folder"></select></div>
  <div id="slOpenList" aria-live="polite"></div><div class="actions"><button type="button" id="slOpenClose">Cancel</button></div></dialog>
+<dialog id="slSaveDialog" aria-labelledby="slSaveTitle"><h2 id="slSaveTitle"></h2><div id="slSaveText"></div><progress id="slSaveBar" max="100" value="0" hidden></progress><p class="slerror" id="slSaveError" role="alert" hidden></p>
+ <div class="actions"><button type="button" id="slSaveCancel">Cancel</button><button type="button" id="slSaveDrop">Don’t save</button><button type="button" class="primary" id="slSaveGo">Save</button></div></dialog>
 <dialog id="slFilamentDialog" class="slfilament" aria-labelledby="slFilamentTitle"><h2 id="slFilamentTitle"></h2><div id="slFilamentForm"></div><div class="actions"><button type="button" id="slFilamentReset">Undo changes</button><button type="button" class="primary" id="slFilamentClose">Done</button></div></dialog>
 <dialog id="slPresetDialog" aria-labelledby="slPresetTitle"><h2 id="slPresetTitle">Save print profile</h2><p class="notice">Keeps the current process settings so you can pick them for any model on this kind of printer.</p><input id="slPresetName" maxlength="80" aria-label="Preset name" style="width:100%"><p class="slerror" id="slPresetError" hidden></p><div class="actions"><button type="button" id="slPresetCancel">Cancel</button><button type="button" class="primary" id="slPresetSave">Save</button></div></dialog>
 <dialog id="slicerPrint" aria-labelledby="slPrintTitle"><div class="slsendhead"><h2 id="slPrintTitle">Send print job</h2><button type="button" id="slPrintCancel" aria-label="Close">✕</button></div>
@@ -147,7 +149,7 @@ const slicable=()=>printerList.filter(p=>['qidi-q2','snapmaker-u1','bambu-x2d'].
 
 // ---- state ----
 function freshUi(){return{v:2,rev:3,project:null,printer:'',profile:'',items:[],next:1,known:[],at:1,sheets:1,towers:{},colors:{},extra:[],filaments:{},filamentSettings:{},process:'',preset:'',settings:{},plate:'',tower:null,towerSize:null,sliced:''}}
-function save(){try{localStorage.setItem(DRAFT,JSON.stringify({...ui,sliced}))}catch{}}
+function save(){if(ui.savedKey&&ready())ui.unsaved=editKey()!==ui.savedKey;try{localStorage.setItem(DRAFT,JSON.stringify({...ui,sliced}))}catch{}}
 const keyOf=o=>(projectState?.sources[o.source]?.file||o.source)+':'+model.objects.filter(x=>x.source===o.source).indexOf(o);
 let objectsByKey=new Map();
 const objectOf=item=>objectsByKey.get(item.key);
@@ -184,11 +186,12 @@ const itemColors=item=>[...new Set(rawColors(item).map(id=>shownAs(item,id)))];
 function usedColors(){const ids=new Set(itemsOn().flatMap(itemColors));return allColors().filter(c=>ids.has(c.id))}
 const usedSlots=()=>[...new Set(usedColors().map(c=>ui.colors[c.id]))].filter(id=>slotOf(id)).sort((a,b)=>a-b);
 function colorOf(id){const slot=slotOf(ui.colors[id]);return slot?.color||allColors().find(c=>c.id===id)?.hex||NEUTRAL}
+const rowOf=(i,from=[0,0])=>({id:objectOf(i).id,matrix:matrixOf(i),x:+(i.x-from[0]).toFixed(3),y:+(i.y-from[1]).toFixed(3),settings:i.settings||{},...i.as&&Object.keys(i.as).length?{colors:i.as}:{},...i.paint?{paint:i.paint.key}:{}});
 function request_(){
  const colors={},filaments={},tuned={};for(const c of usedColors())colors[c.id]=ui.colors[c.id];
  for(const id of usedSlots()){filaments[id]=ui.filaments[id];if(Object.keys(ui.filamentSettings[id]||{}).length)tuned[id]=ui.filamentSettings[id]}
  return{project,...ui.sheets>1?{sheet:ui.at,...titleOf()?{title:titleOf()}:{}}:{},printer:ui.printer,process:ui.process,plate:ui.plate,settings:{...savedPreset()?.settings,...ui.settings},colors,filaments,filament_settings:tuned,tower:ui.tower&&{x:+ui.tower.x.toFixed(3),y:+ui.tower.y.toFixed(3)},
-  objects:itemsOn().map(i=>({id:objectOf(i).id,matrix:matrixOf(i),x:+i.x.toFixed(3),y:+i.y.toFixed(3),settings:i.settings||{},...i.as&&Object.keys(i.as).length?{colors:i.as}:{},...i.paint?{paint:i.paint.key}:{}}))};
+  objects:itemsOn().map(i=>rowOf(i))};
 }
 const signature=()=>model&&options&&page?JSON.stringify([request_(),model.seq]):'';
 const done=()=>projectState?.job.kind==='slice'&&projectState.job.state==='done';
@@ -391,30 +394,41 @@ function autoMap(){
  const here=new Set(usedColors());spreadColors(open.filter(c=>c.hex),pool,all.filter(c=>!open.includes(c)&&here.has(c)));
  for(const s of options.slots)if(!options.filaments.some(f=>f.id===ui.filaments[s.id]&&(!s.material||f.type.toUpperCase()===s.material.toUpperCase()))){ui.filaments[s.id]=s.preset;delete ui.filamentSettings[s.id]}
 }
+/** Print settings that Print Center saved in this file, if they were for this kind of printer. */
+function restoreSaved(){
+ const source=model.objects[0]?.source,saved=model.saved?.[source];if(!saved||saved.profile!==printer()?.profile)return;
+ if(options.plates.some(p=>p.id===saved.plate))ui.plate=saved.plate;
+ for(const c of model.colors){const k=/^Filament (\d+)$/.exec(c.name)?.[1],[id,hex]=saved.colors?.[k]||[],slot=slotOf(id);if(slot?.loaded&&slot.color?.toLowerCase()===hex?.toLowerCase())ui.colors[c.id]=id}
+ if(!saved.settings||!options.processes.some(p=>p.id===saved.process))return;
+ useProfile(saved.process);if(ownPresets().some(p=>p.id===saved.preset&&p.base===saved.process))useProfile(saved.preset);
+ ui.settings={};const now={...savedPreset()?.settings,...saved.settings};for(const [k,v] of Object.entries(now))if(page.options[k]&&typeof v==='string')put(ui.settings,k,k in saved.settings?v:(page.presets.process[ui.process]?.[k]??page.defaults[k]),processBase(k));
+}
+const ownSettings=o=>model.saved?.[o.source]?.profile===printer()?.profile?Object.fromEntries(Object.entries(o.own).filter(([k])=>page.options[k]?.object)):{};
 function settle(){
  if(!ready())return;objectsByKey=new Map(model.objects.map(o=>[keyOf(o),o]));
  if(!options.processes.some(p=>p.id===ui.process)||ui.preset&&!savedPreset())useProfile(defaultId());else if(ui.preset)ui.process=savedPreset().base;if(!options.plates.some(p=>p.id===ui.plate))ui.plate=options.plates[0].id;
  if(ui.profile&&ui.profile!==printer()?.profile&&Object.keys(ui.settings).length){ui.settings={};toast('Process changes were reset for this printer.')}ui.profile=printer()?.profile||'';
- for(const [color,slot] of Object.entries(ui.colors))if(!slotOf(slot)?.loaded)delete ui.colors[color];autoMap();
+ for(const [color,slot] of Object.entries(ui.colors))if(!slotOf(slot)?.loaded)delete ui.colors[color];if(!ui.known.length)restoreSaved();autoMap();
  if(ui.old){ // drafts saved before models could be placed by hand
   const o=ui.old;delete ui.old;const s=o.settings||{},set=(k,v)=>put(ui.settings,k,v,processBase(k));if(s.infill!=null){set('sparse_infill_density',s.infill+'%');if(s.pattern)set('sparse_infill_pattern',s.infill>=100?'rectilinear':s.pattern);set('wall_loops',String(s.walls));set('brim_type',{auto:'auto_brim',outer:'outer_only',off:'no_brim'}[s.brim]||'auto_brim');set('enable_support',s.support==='off'?'0':'1');if(s.support!=='off'){set('support_type',s.support==='tree'?'tree(auto)':'normal(auto)');set('support_on_build_plate_only',s.plate_only?'1':'0')}}
   for(const [key,v] of Object.entries(o.objects||{})){ui.known.push(key);if(v.on&&objectsByKey.has(key))for(let i=0;i<Math.min(50,v.copies||1);i++)ui.items.push(newItem(key,{turn:v.turn||identity(),scale:Array(3).fill((v.scale||100)/100),fresh:true}))}}
  const live=new Set(objectsByKey.keys());ui.items=ui.items.filter(i=>live.has(i.key));for(const i of ui.items)i.p??=1;
  // The first plate of a file joins the plate being shown; its other plates are added after the existing ones.
- const split=ui.split,extra=new Map();delete ui.split;let missed=0; // split: drafts from before plates, which only had each file's first one
+ const split=ui.split,extra=new Map(),busy=new Set(ui.items.map(i=>i.p));delete ui.split;let missed=0; // split: drafts from before plates, which only had each file's first one
  for(const o of [...model.objects].sort((a,b)=>a.source-b.source||a.plate-b.plate)){
   const key=keyOf(o),mine=model.objects.filter(x=>x.source===o.source),first=split?mine[0].plate:Math.min(...mine.filter(x=>x.printable).map(x=>x.plate));
   if(ui.known.includes(key)&&!(split&&o.plate!==first&&!ui.items.some(i=>i.key===key)))continue;if(!ui.known.includes(key))ui.known.push(key);if(!o.printable)continue;
   let p=ui.at;if(o.plate!==first){const id=o.source+':'+o.plate;if(!extra.has(id)&&ui.sheets<MAX_SHEETS)extra.set(id,++ui.sheets);p=extra.get(id)}
-  if(p&&ui.items.length<MAX_ITEMS)ui.items.push(newItem(key,{p,fresh:true}));else missed++}
+  if(p&&ui.items.length<MAX_ITEMS){const c=bedCentre();ui.items.push(newItem(key,{p,...o.at&&!busy.has(p)?{x:c[0]+o.at[0],y:c[1]+o.at[1],kept:true}:{fresh:true},...o.own?{settings:ownSettings(o)}:{}}))}else missed++}
  if(missed)toast(missed+(missed===1?' model was':' models were')+' left out. Find '+(missed===1?'it':'them')+' under Objects → Not on a plate.');
  const shown=ui.at,unnamed=!ui.titles;let over=false;ui.titles??={};
- for(let p=1;p<=ui.sheets;p++){goSheet(p);const items=itemsOn(),added=items.filter(i=>i.fresh);for(const i of added)delete i.fresh;if(items.length&&!ui.titles[p]&&(unnamed||added.length===items.length))ui.titles[p]=fileTitle(items);
+ for(let p=1;p<=ui.sheets;p++){goSheet(p);const items=itemsOn(),added=items.filter(i=>i.fresh),all=items.every(i=>i.fresh||i.kept);for(const i of items){delete i.fresh;delete i.kept}if(items.length&&!ui.titles[p]&&(unnamed||all))ui.titles[p]=fileTitle(items);
   if(added.length){const all=added.length===items.length,failed=placeItems(added,items.filter(i=>!added.includes(i)),towerNeeded()&&(all||!ui.tower));if(all&&!failed)centreGroup(items);if(failed)over=true}
   else if(items.length&&items.every(i=>!inside(boxOf(i))))placeItems(items,[],towerNeeded());
   if(towerNeeded()&&!ui.tower)placeTower()}
  goSheet(shown);if(over)toast('Not everything fits on its plate. What is left over waits beside it.');
  selected=new Set([...selected].filter(n=>n===TOWER||ui.items.some(i=>i.n===n)));
+ if(projectState?.library&&!ui.savedKey&&ui.items.length)ui.savedKey=editKey();
 }
 function placeTower(){const s=towerShape(),spot=freeSpot(s.w,s.d,[...blockedBox(),...itemsOn().map(i=>boxOf(i,6))],3);const c=spot||[options.bed.x+options.bed.width-s.w/2-3,options.bed.y+options.bed.depth-s.d/2-3];ui.tower={x:c[0]-s.w/2-s.dx,y:c[1]-s.d/2-s.dy}}
 
@@ -424,12 +438,15 @@ function build(){
  if(built)return;built=true;addStyle();$id('slicerView').innerHTML=markup;for(const b of $id('slicerView').querySelectorAll('[data-icon-name]'))b.append(icon(b.dataset.iconName));
  view=createViewer($id('slCanvas'));
  let pickFresh=false;const choose=fresh=>{if(!uploading&&!busyJob){pickFresh=fresh;$id('slFile').click()}};
- $id('slChoose').onclick=()=>choose(false);$id('slBrowse').onclick=()=>openPicker(false);$id('slAdd').onclick=()=>openPicker(false);$id('slOpen').onclick=()=>openPicker(true);
+ $id('slChoose').onclick=()=>choose(false);$id('slBrowse').onclick=()=>openPicker(false);$id('slAdd').onclick=()=>openPicker(false);$id('slOpen').onclick=()=>closing(()=>openPicker(true));
+ $id('slSaveFile').onclick=()=>openSave('confirm');$id('slSaveGo').onclick=()=>{if(saving.stage==='ask'){saving.stage='confirm';renderSave()}else if(saving.stage==='confirm')saveFile()};$id('slSaveCancel').onclick=()=>$id('slSaveDialog').close();
+ $id('slSaveDrop').onclick=()=>{const next=saving.next;saving=null;ui.unsaved=false;$id('slSaveDialog').close();next?.()};
+ $id('slSaveDialog').oncancel=e=>{if(saving?.stage==='busy')e.preventDefault()};$id('slSaveDialog').onclose=()=>{if(saving?.stage!=='busy')saving=null};
  $id('slFile').onchange=()=>{const files=[...$id('slFile').files];$id('slFile').value='';if(files.length){$id('slOpenDialog').close();addFiles(files,pickFresh)}};
  $id('slOpenUpload').onclick=()=>choose(picker.fresh);$id('slOpenClose').onclick=()=>$id('slOpenDialog').close();$id('slOpenFolder').onchange=()=>listSources();
  let typing;$id('slOpenSearch').oninput=()=>{clearTimeout(typing);typing=setTimeout(()=>listSources(),250)};
  const stage=$id('slStage');stage.addEventListener('dragover',e=>{e.preventDefault();stage.classList.add('over')});stage.addEventListener('dragleave',()=>stage.classList.remove('over'));stage.addEventListener('drop',e=>{e.preventDefault();stage.classList.remove('over');addFiles([...e.dataTransfer.files])});
- $id('slNew').onclick=()=>{newProject();if(location.hash==='#slice')render();else location.hash='slice'};
+ const leave=()=>{newProject();if(location.hash==='#slice')render();else location.hash='slice'};$id('slNew').onclick=()=>closing(leave);
  $id('slPrinter').onclick=()=>openPrinters($id('slPrinters').hidden);
  $id('slPrinters').parentElement.onkeydown=e=>{const list=$id('slPrinters'),rows=[...list.children],now=rows.indexOf(document.activeElement);if(e.key==='Escape'&&!list.hidden){openPrinters(false);$id('slPrinter').focus()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden){if(!$id('slPrinter').disabled)openPrinters(true)}else rows[(now+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length]?.focus()}else if(e.key==='Tab')openPrinters(false)};
  $id('slPlate').onchange=()=>{ui.plate=$id('slPlate').value;commit()};
@@ -474,6 +491,7 @@ function build(){
 function fit(){if(active)$id('slicerView').style.setProperty('--sltop',Math.round($id('slWork').getBoundingClientRect().top+window.scrollY)+'px')}
 
 function keys(e){
+ if(active&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&projectState?.library){e.preventDefault();if(!$id('slSaveFile').disabled&&!document.querySelector('dialog[open]'))openSave('confirm');return}
  if(!active||!ready()||e.target.closest?.('input,select,textarea,dialog')||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
  if(mode==='layers'){if(k==='arrowup'||k==='arrowdown'){e.preventDefault();const s=$id('slLayer');s.value=+s.value+(k==='arrowup'?1:-1)*(e.shiftKey?10:1);showLayer(+s.value)}return}
  const nudge=(dx,dy)=>{for(const i of chosen()){i.x+=dx;i.y+=dy}if(selected.has(TOWER)&&ui.tower){ui.tower.x+=dx;ui.tower.y+=dy}commit()},step=e.shiftKey?1:10;
@@ -539,22 +557,26 @@ function closeMenu(){if(built)$id('slMenu').hidden=true}
 function setScope(value){scope=value;if(value==='objects'&&!chosen().length&&itemsOn().length===1)selected=new Set([itemsOn()[0].n]);render();processForm?.build()}
 
 window.hideSlicer=()=>{if(!active)return;if(tool==='paint')setTool('');active=false;++epoch;++optionsRun;document.body.classList.remove('slicing');closeMenu();$id('slicerView').hidden=true;for(const d of $id('slicerView').querySelectorAll('dialog[open]'))d.close()};
+/** The project this browser was working on. */
+function loadDraft(){
+ if(!ui){ui=freshUi();try{const draft=JSON.parse(localStorage.getItem(DRAFT));if(draft?.v===2){ui={...ui,...draft,split:!draft.sheets};if(!draft.rev&&!draft.preset&&!Object.keys(draft.settings||{}).length&&/^0\.20.* Standard/.test(draft.process))ui.process=''; // never chose one: take the default
+  // R3D PETG on the textured plate became the Q2's default: move drafts that only held the old defaults.
+  if((draft.rev||0)<3&&draft.profile==='qidi-q2'){ui.plate='';for(const [id,name] of Object.entries(ui.filaments))if(/^Generic PETG @/.test(name)&&!Object.keys(ui.filamentSettings[id]||{}).length)delete ui.filaments[id]}ui.rev=3;
+  sliced=draft.sliced||''}else if(draft?.objects)Object.assign(ui,{project:draft.project,printer:draft.printer||'',colors:draft.colors||{},filaments:draft.filaments||{},process:draft.process||'',plate:draft.plate||'',old:{objects:draft.objects,settings:draft.settings}})}catch{}}
+}
 window.showSlicer=async()=>{
  closeSidebar();homeActive=false;settingsActive=true; // true: coming back to this tab must not restart a printer's status and camera
  ++homeEpoch;++pollGeneration;clearTimeout(homeTimer);releaseHomeCameras();if(statusStream)statusStream.close();statusStream=null;streamConnected=false;$id('video').removeAttribute('src');
  for(const id of ['homeView','detailView','settingsView','libraryView','error'])$id(id).hidden=true;$id('slicerView').hidden=false;document.body.classList.add('slicing');text('connection','Slicer');
  for(const link of document.querySelectorAll('#sidebarNav a')){if(link.id==='sidebarSlicer')link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
  const first=!active;active=true;build();if(first)window.scrollTo({top:0});
- if(!ui){ui=freshUi();try{const draft=JSON.parse(localStorage.getItem(DRAFT));if(draft?.v===2){ui={...ui,...draft,split:!draft.sheets};if(!draft.rev&&!draft.preset&&!Object.keys(draft.settings||{}).length&&/^0\.20.* Standard/.test(draft.process))ui.process=''; // never chose one: take the default
-  // R3D PETG on the textured plate became the Q2's default: move drafts that only held the old defaults.
-  if((draft.rev||0)<3&&draft.profile==='qidi-q2'){ui.plate='';for(const [id,name] of Object.entries(ui.filaments))if(/^Generic PETG @/.test(name)&&!Object.keys(ui.filamentSettings[id]||{}).length)delete ui.filaments[id]}ui.rev=3;
-  sliced=draft.sliced||''}else if(draft?.objects)Object.assign(ui,{project:draft.project,printer:draft.printer||'',colors:draft.colors||{},filaments:draft.filaments||{},process:draft.process||'',plate:draft.plate||'',old:{objects:draft.objects,settings:draft.settings}})}catch{}}
+ loadDraft();
  const id=/^#slice=([0-9a-f]{32})$/.exec(location.hash)?.[1]||null;
- if(id&&id!==ui.project){ui={...freshUi(),printer:ui.printer,project:id};sliced='';selected=new Set()}
+ if(id&&id!==ui.project&&ui.unsaved&&ui.project){waitingOpen=()=>{location.hash='slice='+id};window.history.replaceState(null,'','#slice='+ui.project)}else if(id&&id!==ui.project){ui={...freshUi(),printer:ui.printer,project:id};sliced='';selected=new Set()}
  if(!id&&ui.project)window.history.replaceState(null,'','#slice='+ui.project);
  if(project!==ui.project){project=ui.project;model=null;projectState=null;meshSeq=previewSeq=0;preview=null;dropMeshes(true);view.clear();forget();setMode('model')}
  if(!printerList.some(p=>p.id===ui.printer&&slicable().includes(p)))ui.printer=(slicable().find(p=>p.id===selectedPrinter)||slicable()[0])?.id||'';
- fit();render();loadOptions();if(project)follow();
+ fit();render();loadOptions();if(project)follow();if(waitingOpen){const next=waitingOpen;waitingOpen=null;closing(next)}
 };
 
 let optionsRun=0,optionsFailed=false,shownFor='';const pages=new Map();
@@ -579,7 +601,7 @@ async function follow(){
   let value;try{value=await api('/api/slicer/project?id='+id);if(run===epoch&&/^Could not reach|fetch/i.test($id('slError').textContent))showError('')}catch(e){if(run!==epoch)return;if(/expired/i.test(e.message)){project=ui.project=null;model=null;sliced='';view.clear();window.history.replaceState(null,'','#slice');save();render();toast(e.message);return}showError(e.message);await new Promise(r=>setTimeout(r,3000));if(run!==epoch)return;continue}
   if(run!==epoch)return;projectState=value;const job=value.job;busyJob=['queued','running'].includes(job.state);progress(job);
   if(!busyJob){
-   if(job.state==='error'){showError(/conflict/i.test(job.error||'')?'The models, their supports or the prime tower would run into each other. Press Arrange (A) or move them further apart, then slice again.':job.error);if(job.kind==='inspect'){const bad=value.sources.at(-1),left=await api('/api/slicer',{action:'remove',project:id,file:bad.file}).catch(()=>null);if(run!==epoch)return;if(left){toast('Removed '+bad.name+': '+job.error);if(left.project){showError('');continue}$id('slNew').onclick();showError(bad.name+': '+job.error);return}}}
+   if(job.state==='error'){showError(/conflict/i.test(job.error||'')?'The models, their supports or the prime tower would run into each other. Press Arrange (A) or move them further apart, then slice again.':job.error);if(job.kind==='inspect'){const bad=value.sources.at(-1),left=await api('/api/slicer',{action:'remove',project:id,file:bad.file}).catch(()=>null);if(run!==epoch)return;if(left){toast('Removed '+bad.name+': '+job.error);if(left.project){showError('');continue}ui.unsaved=false;$id('slNew').onclick();showError(bad.name+': '+job.error);return}}}
    if(!(job.kind==='inspect'&&job.state!=='done'))await loadModel(run);if(run!==epoch)return;
    if(job.kind==='slice'&&job.state==='done')await loadPreview(run);if(run===epoch)render();return;
   }
@@ -630,7 +652,7 @@ function scene(){
 function render(){
  if(!active)return;const has=!!model,ok=ready();
  renderPrinters();renderSheets();
- $id('slDrop').hidden=has||!!project||uploading;$id('slNew').hidden=!project;$id('slOpen').disabled=uploading||busyJob;const name=$id('slName');name.hidden=!project||!projectState;if(document.activeElement!==name&&projectState)name.value=projectState.name;
+ $id('slDrop').hidden=has||!!project||uploading;$id('slNew').hidden=!project;$id('slSaveFile').hidden=!projectState?.library;$id('slSaveFile').disabled=!ui.unsaved||!ok||uploading;$id('slOpen').disabled=uploading||busyJob;const name=$id('slName');name.hidden=!project||!projectState;if(document.activeElement!==name&&projectState)name.value=projectState.name;
  $id('slFilamentPanel').hidden=!options;$id('slProcessPanel').hidden=!options||!page;
  const note=$id('slPrinterNote');note.hidden=!!options&&!options.offline&&options.ready;note.textContent=!options?'Reading the printer’s filaments…':!options.ready?'The slicing service is not running on the server.':'This printer is offline, so its spools are unknown. You can still slice and download; pick each material below.';
  if(options){const plate=$id('slPlate');plate.replaceChildren(...options.plates.map(p=>el('option',{value:p.id,textContent:p.name,selected:p.id===ui.plate})));plate.disabled=options.plates.length<2;renderFilaments();renderProcess()}else $id('slPlate').replaceChildren();
@@ -881,6 +903,48 @@ function drawPaintPanel(box){
 function newProject(){++epoch;const {printer:p,profile,plate,filaments,filamentSettings}=ui;ui={...freshUi(),printer:p,profile,plate,filaments,filamentSettings};if(options)useProfile(defaultId());project=null;projectState=null;model=null;sliced='';meshSeq=previewSeq=0;preview=null;selected=new Set();forget();dropMeshes(true);view.clear();setMode('model');save()}
 /** Show a project that just got its first or next model. The old plate stays until the new one exists. */
 function adopt(id){if(id!==project){if(project)newProject();project=ui.project=id}}
+// ---- saving back to the Model library ----
+/** The profile and changes worth keeping, or null while the printer's default is used as it is. */
+function chosenProcess(){if((ui.preset||ui.process)===defaultId()&&!Object.keys(ui.settings).length)return null;return{preset:ui.preset,settings:{...savedPreset()?.settings,...ui.settings}}}
+/** A short fingerprint of everything Save writes, to know whether there is anything to save. */
+function editKey(){
+ const text=JSON.stringify([ui.items.filter(objectOf).map(i=>[i.key,i.p,matrixOf(i),i.x.toFixed(1),i.y.toFixed(1),Object.entries(i.settings||{}).sort(),Object.entries(i.as||{}).map(([a,b])=>[a,b,b>32?ui.colors[b]:0]),i.paint?.key||'']),Object.entries(ui.titles||{}).filter(t=>t[1]),chosenProcess()&&[ui.process,chosenProcess()]]);
+ let a=5381,b=52711;for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a,33)^c;b=Math.imul(b,31)^c}return text.length+'.'+(a>>>0)+'.'+(b>>>0)}
+let saving=null,waitingOpen=null; // saving: {stage, next}. waitingOpen: what to open once the changes here are dealt with
+const fileName=()=>projectState?.library?.name||'this file';
+/** Leave the project on the plate. Unsaved changes to a library file are offered for saving first. */
+function closing(next){if(ui?.unsaved&&ui.project)openSave('ask',next);else next()}
+function openSave(stage,next=null){if(saving?.stage==='busy')return;saving={stage,next};renderSave();if(!$id('slSaveDialog').open)$id('slSaveDialog').showModal();$id('slSaveGo').focus()}
+function renderSave(){
+ const {stage,error,progress=0}=saving,box=$id('slSaveText'),busy=stage==='busy',say=(...rows)=>box.replaceChildren(...rows.filter(Boolean).map(([t,warn])=>el('p',{className:warn?'slwarn':'',textContent:t})));
+ $id('slSaveTitle').textContent=stage==='ask'?'Save your changes?':busy?'Saving “'+fileName()+'”…':'Overwrite “'+fileName()+'”?';
+ if(stage==='ask')say(['You changed “'+fileName()+'” since you opened it from the Model library.']);
+ else if(busy)say(['Please keep this page open.']);
+ else{const on=new Set(ui.items.map(i=>i.key)),off=model?[...objectsByKey].filter(([k,o])=>o.printable&&!on.has(k)).length:0,plates=new Set(ui.items.map(i=>i.p)).size,n=ui.items.length,loses=projectState?.library?.loses||[];
+  say(['The file in the Model library is replaced with what you have here: '+n+(n===1?' model':' models')+' on '+plates+(plates===1?' plate':' plates')+'.'],off&&[off+(off===1?' model is not on a plate and is':' models are not on a plate and are')+' removed from the file.',true],loses.length&&['This file has things that cannot be kept: '+loses.join(', ')+'.',true])}
+ $id('slSaveBar').hidden=!busy;$id('slSaveBar').value=progress;$id('slSaveDrop').hidden=stage!=='ask';$id('slSaveCancel').hidden=busy;$id('slSaveGo').hidden=busy;$id('slSaveGo').textContent=stage==='ask'?'Save':'Overwrite';$id('slSaveError').hidden=!error;$id('slSaveError').textContent=error||'';
+}
+/** A picture of each plate for the library and other slicers, without the plate itself. */
+async function platePictures(sheets){
+ const until=Date.now()+15000;while(Date.now()<until&&ui.items.some(i=>i.paint&&session?.n!==i.n&&!skinOf(i)))await new Promise(r=>setTimeout(r,120));
+ const shown=ui.at,was=view.mode,images={};view.mode='model';try{for(const p of sheets){goSheet(p);scene();images[p]=view.picture?.()||null}}finally{goSheet(shown);view.mode=was;scene()}return images}
+async function saveFile(){
+ const id=project,next=saving.next;saving={stage:'busy',next,progress:0};renderSave();const still=()=>{if(project!==id)throw Error('Another project was opened')};
+ try{
+  const until=Date.now()+120000;while(!ready()){if(Date.now()>until)throw Error('This project did not load. Try again.');await new Promise(r=>setTimeout(r,200));still()}
+  await storePaint();still();
+  const sheets=Array.from({length:ui.sheets},(_,i)=>i+1).filter(p=>itemsOn(p).length);if(!sheets.length)throw Error('There is nothing on the plates to save.');
+  const images=await platePictures(sheets);still();const c=bedCentre(),base=projectState.sources.findIndex(s=>s.file==='0.3mf'),key=editKey(),chosen=chosenProcess();
+  const from=p=>{const old=new Set(itemsOn(p).map(i=>{const o=objectOf(i);return o.source===base?o.plate:0}));return old.size===1?[...old][0]:0};
+  const spools={},colors={};for(const e of ui.extra){const hex=slotOf(ui.colors[e.id])?.color;if(/^#[0-9a-f]{6}$/i.test(hex||''))spools[e.id]=hex}for(const e of allColors()){const s=slotOf(ui.colors[e.id]);if(s&&/^#[0-9a-f]{6}$/i.test(s.color||''))colors[e.id]=[s.id,s.color]}
+  const {save:made}=await api('/api/slicer',{action:'save',project:id,printer:ui.printer,process:ui.process,plate:ui.plate,settings:ui.settings,...chosen?{chosen}:{},spools,colors,
+   plates:sheets.map(p=>({name:titleOf(p),from:from(p),image:images[p]})),objects:sheets.flatMap((p,n)=>itemsOn(p).map(i=>({...rowOf(i,c),sheet:n+1})))});
+  for(let failed=0;;){await new Promise(r=>setTimeout(r,400));let now;try{now=(await api('/api/slicer/project?id='+id)).save;failed=0}catch(e){if(++failed>5)throw e;continue}still();
+   if(now?.seq!==made.seq)throw Error('This project is being saved somewhere else. Try again.');if(now.state==='error')throw Error(now.error||'Could not save this project');if(now.state==='done')break;saving.progress=now.progress||0;renderSave()}
+  await api('/api/slicer',{action:'save-commit',project:id,seq:made.seq});
+  if(project===id){ui.savedKey=key;save()}saving=null;$id('slSaveDialog').close();toast('Saved “'+fileName()+'” in the Model library');if(next)next();else render();
+ }catch(e){saving={stage:'confirm',next,error:e.message};renderSave();if(!$id('slSaveDialog').open)$id('slSaveDialog').showModal()}
+}
 const picker={fresh:false,run:0};
 /** fresh: open as a new project. Otherwise the model joins the current plate. */
 function openPicker(fresh){
@@ -918,13 +982,13 @@ async function addFiles(files,fresh=false){
  }catch(e){showError(e.message);toast(e.message)}
  uploaded();
 }
-async function removeSource(source){try{const value=await api('/api/slicer',{action:'remove',project,file:source.file});if(value.project){ui.known=ui.known.filter(k=>!k.startsWith(source.file+':'));sliced='';setMode('model');follow()}else $id('slNew').onclick()}catch(e){toast(e.message)}}
+async function removeSource(source){try{const value=await api('/api/slicer',{action:'remove',project,file:source.file});if(value.project){ui.known=ui.known.filter(k=>!k.startsWith(source.file+':'));sliced='';setMode('model');follow()}else{ui.unsaved=false;$id('slNew').onclick()}}catch(e){toast(e.message)}}
 async function startSlice(){
  try{if(busyJob){await api('/api/slicer',{action:'cancel',project});return}
   if(!ready()||uploading)return;showError('');setMode('model');const body=request_(),mark=signature();$id('slGo').disabled=true;await storePaint();projectState=await api('/api/slicer',{action:'slice',...body});sliced=mark;save();follow();return true;
  }catch(e){showError(e.message);render()}
 }
-window.openInSlicer=async (file,printer='')=>{toast('Opening the model…');try{const value=await api('/api/slicer',{action:'open',file});ui={...freshUi(),printer:printer||ui?.printer||'',project:value.project};sliced='';save();location.hash='slice='+value.project}catch(e){toast(e.message)}};
+window.openInSlicer=async (file,printer='')=>{loadDraft();if(ui.unsaved&&ui.project){waitingOpen=()=>openInSlicer(file,printer);if(location.hash.startsWith('#slice'))showSlicer();else location.hash='slice';return}toast('Opening the model…');try{const value=await api('/api/slicer',{action:'open',file});ui={...freshUi(),printer:printer||ui?.printer||'',project:value.project};sliced='';save();location.hash='slice='+value.project}catch(e){toast(e.message)}};
 // Copies the sliced file to the printer once; later calls reuse the copy.
 async function send(note=t=>{$id('slSend').textContent=t}){
  const seq=projectState.job.seq;let value=await api('/api/slicer/project?id='+project);
@@ -1144,7 +1208,7 @@ async function startFile(){
 // ---- 3D view (WebGL 2, drawn only when something changes) ----
 function createViewer(canvas){
  const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});
- const api={mode:'model',lift:8,side:40,shift:0,colorBy:'feature',first:0,limit:0,hidden:0,shares:[],tool:'',selected:new Set(),on:{},live:null,cursor:null,makeSkin:()=>({update(){},free(){}}),placeOf:()=>null,ray:()=>({eye:[0,0,0],ray:[0,0,-1]}),colorOf:()=>NEUTRAL,draw(){},clear(){geometry=new Map()},look(){},load,setScene(){},loadPaths(){},foot};
+ const api={mode:'model',bare:false,lift:8,side:40,shift:0,colorBy:'feature',first:0,limit:0,hidden:0,shares:[],tool:'',selected:new Set(),on:{},live:null,cursor:null,makeSkin:()=>({update(){},free(){}}),placeOf:()=>null,ray:()=>({eye:[0,0,0],ray:[0,0,-1]}),colorOf:()=>NEUTRAL,draw(){},clear(){geometry=new Map()},look(){},load,setScene(){},loadPaths(){},foot};
  let geometry=new Map(),placed=[],tower=null,sign=null,bed={x:0,y:0,width:270,depth:270,height:256,exclude:[]},paths=null,bedKey='',frame=0,moving=false,settling=0;
  const camera={yaw:-.5,pitch:.75,distance:520,target:[135,135,10]},feet=new Map();
  const rays=Array.from({length:200},(_,i)=>{const z=1-2*(i+.5)/200,r=Math.sqrt(1-z*z),a=i*2.399963;return[r*Math.cos(a),r*Math.sin(a),z]});
@@ -1208,25 +1272,29 @@ function createViewer(canvas){
  const AXES=[[1,0,0],[0,1,0],[0,0,1]],RING=[[.9,.28,.3],[.19,.64,.42],[.24,.55,1]];
  function ring(){const mine=placed.filter(p=>api.selected.has(p.n));if(api.tool!=='rotate'||!mine.length||api.mode!=='model')return null;const x0=Math.min(...mine.map(p=>p.x-p.f.w/2)),x1=Math.max(...mine.map(p=>p.x+p.f.w/2)),y0=Math.min(...mine.map(p=>p.y-p.f.d/2)),y1=Math.max(...mine.map(p=>p.y+p.f.d/2)),h=Math.max(...mine.map(p=>p.f.h));return hold?.ring||{c:[(x0+x1)/2,(y0+y1)/2,h/2],r:Math.hypot(x1-x0,y1-y0,h)/2+6}}
  const circle=(g,a)=>Array.from({length:73},(_,i)=>{const t=i*Math.PI/36,u=AXES[(a+1)%3],v=AXES[(a+2)%3];return[0,1,2].map(k=>g.c[k]+g.r*(Math.cos(t)*u[k]+Math.sin(t)*v[k]))});
- const tintOf=(item,chosen)=>item.state==='out'?[.9,.15,.12,.6]:chosen&&api.tool!=='paint'?[1,1,1,.14]:item.state==='touch'&&api.tool!=='paint'?[.95,.7,.1,.35]:[0,0,0,0];
+ const tintOf=(item,chosen)=>api.bare?[0,0,0,0]:item.state==='out'?[.9,.15,.12,.6]:chosen&&api.tool!=='paint'?[1,1,1,.14]:item.state==='touch'&&api.tool!=='paint'?[.95,.7,.1,.35]:[0,0,0,0];
  function paint(){frame=0;const ratio=Math.min(2,window.devicePixelRatio||1),w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const dark=document.documentElement.dataset.theme==='dark',{eye,mvp}=lens();gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  gl.useProgram(lines.p);gl.uniformMatrix4fv(lines.u.mvp,false,mvp);const tone=dark?[1,1,1]:[.1,.13,.2];gl.depthMask(false);
+  const tone=dark?[1,1,1]:[.1,.13,.2];if(!api.bare){gl.useProgram(lines.p);gl.uniformMatrix4fv(lines.u.mvp,false,mvp);gl.depthMask(false);
   if(sign){const solidity=eye[2]<0?.35:1,ink=(c,a=1)=>[...rgb(c).map(v=>v*a),a];sketch(bedParts[0],ink(dark?'#323238':'#d2d2d4',solidity),gl.TRIANGLES);sketch(bedParts[1],ink(dark?'#43434a':'#bfc0c3'));sketch(bedParts[2],ink(dark?'#5c5c66':'#9fa1a6'))}
   else{sketch(bedParts[0],[...tone,dark?.09:.08],gl.TRIANGLES);sketch(bedParts[1],[...tone,dark?.14:.1]);sketch(bedParts[2],[...tone,dark?.4:.3])}
-  if(bedParts[3].length)sketch(bedParts[3],[.9,.25,.2,.18],gl.TRIANGLES);gl.depthMask(true);paintSign(mvp);
+  if(bedParts[3].length)sketch(bedParts[3],[.9,.25,.2,.18],gl.TRIANGLES);gl.depthMask(true);paintSign(mvp)}
   if(api.mode==='layers'&&paths){gl.useProgram(beads.p);gl.uniformMatrix4fv(beads.u.mvp,false,mvp);gl.uniform3f(beads.u.eye,...eye);gl.uniform1f(beads.u.shift,paths.offset);const feature=api.colorBy==='feature';gl.uniform1i(beads.u.byFeature,feature?1:0);gl.uniform1i(beads.u.hidden,feature?api.hidden:0);const table=(feature?[...FEATURE_COLORS,...Array(32).fill(NEUTRAL)].slice(0,32):paths.colors).flatMap(rgb);gl.uniform3fv(beads.u.table,table);
    const count=api.limit-api.first,step=moving?Math.max(1,Math.ceil(count/350000)):1,from=api.first*16;gl.bindVertexArray(pathArray);gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.vertexAttribPointer(1,4,gl.UNSIGNED_SHORT,false,16*step,from);gl.vertexAttribPointer(2,4,gl.UNSIGNED_SHORT,false,16*step,from+8);gl.drawArraysInstanced(gl.TRIANGLES,0,18,Math.floor(count/step));gl.bindVertexArray(null);return}
   gl.useProgram(solid.p);gl.uniformMatrix4fv(solid.u.mvp,false,mvp);gl.uniform3f(solid.u.eye,...eye);
   const skinFor=item=>api.live?.n===item.n?api.live.skin:item.skin;for(const item of placed){if(skinFor(item))continue;gl.uniformMatrix3fv(solid.u.turn,false,item.matrix.flat());gl.uniform3f(solid.u.offset,...item.offset);const chosen=api.selected.has(item.n);gl.uniform4f(solid.u.tint,...tintOf(item,chosen));for(const part of geometry.get(item.id)?.parts||[]){gl.bindVertexArray(part.vao);for(const [color,start,count] of part.groups){gl.uniform3f(solid.u.color,...rgb(api.colorOf(item.as?.[color]??color)));gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,start*4)}}}
   if(placed.some(skinFor)){gl.useProgram(painted.p);gl.uniformMatrix4fv(painted.u.mvp,false,mvp);gl.uniform3f(painted.u.eye,...eye);for(const item of placed){const skin=skinFor(item);if(!skin)continue;const shown=id=>rgb(api.colorOf(item.as?.[id]??id)),table=[];for(let i=0;i<64;i++)table.push(...shown(i));
     gl.uniform3fv(painted.u.table,table);gl.uniformMatrix3fv(painted.u.turn,false,item.matrix.flat());gl.uniform3f(painted.u.offset,...item.offset);gl.uniform4f(painted.u.tint,...tintOf(item,api.selected.has(item.n)));for(const p of skin.parts){gl.uniform3f(painted.u.own,...shown(p.own));for(const m of [p.whole,p.split])if(m.count){gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.count)}}}}
+  if(api.bare){gl.bindVertexArray(null);return}
   gl.useProgram(lines.p);gl.uniformMatrix4fv(lines.u.mvp,false,mvp);const mark=dark?[1,1,1,.85]:[.06,.32,.73,.9];
   for(const item of placed)if(api.selected.has(item.n)){const {w:a,d:b,h:c}=item.f,k=corners(item.x-a/2-.5,item.y-b/2-.5,0,item.x+a/2+.5,item.y+b/2+.5,c+.5),out=[];for(let i=0;i<24;i+=2){const p=k[EDGES[i]],q=k[EDGES[i+1]];for(const [s,e] of [[p,q],[q,p]])out.push(...s,...s.map((v,n)=>v+(e[n]-v)*.22))}sketch(out,mark)}
   if(tower){const k=corners(tower.x,tower.y,0,tower.x+tower.w,tower.y+tower.d,tower.h),on=api.selected.has(TOWER),color=tower.state==='out'?[.9,.2,.15]:tower.state==='touch'?[.95,.7,.1]:[.1,.62,.5];gl.depthMask(false);sketch(FACES.flatMap(i=>k[i]),[...color,on?.5:.32],gl.TRIANGLES);gl.depthMask(true);sketch(EDGES.flatMap(i=>k[i]),on?mark:[...color,.9])}
   if(api.tool==='paint'&&api.cursor?.r){const {at,normal,r}=api.cursor,u=unit(cross(normal,Math.abs(normal[2])<.9?[0,0,1]:[1,0,0])),v=cross(normal,u),out=[];for(let i=0;i<48;i++)for(const k of [i,i+1]){const t=k*Math.PI/24;out.push(...at.map((c,n)=>c+normal[n]*.1+r*(Math.cos(t)*u[n]+Math.sin(t)*v[n])))}gl.disable(gl.DEPTH_TEST);sketch(out.map((c,i)=>c-normal[i%3]*.15),[0,0,0,.8]);sketch(out,[1,1,1,.95]);gl.enable(gl.DEPTH_TEST)}
   const g=ring();if(g){gl.disable(gl.DEPTH_TEST);for(let a=0;a<3;a++){const pts=circle(g,a),active=hold?.axis===a||hover===a;for(const grow of active?[1,1.012,1.024]:[1,1.008])sketch(pts.slice(1).flatMap((p,i)=>[...pts[i],...p]).map((v,i)=>g.c[i%3]+(v-g.c[i%3])*grow),[...RING[a],hold&&!active?.2:.95])}gl.enable(gl.DEPTH_TEST)}
   gl.bindVertexArray(null)}
+ /** The models alone, as a small PNG. */
+ api.picture=()=>{if(!placed.length||!canvas.clientWidth||!canvas.clientHeight)return null;const kept={...camera,target:[...camera.target]},shift=api.shift,x0=Math.min(...placed.map(p=>p.x-p.f.w/2)),x1=Math.max(...placed.map(p=>p.x+p.f.w/2)),y0=Math.min(...placed.map(p=>p.y-p.f.d/2)),y1=Math.max(...placed.map(p=>p.y+p.f.d/2)),h=Math.max(...placed.map(p=>p.f.h)),side=Math.min(canvas.clientWidth,canvas.clientHeight);
+  Object.assign(camera,{yaw:-.5,pitch:.6,target:[(x0+x1)/2,(y0+y1)/2,h/2],distance:Math.hypot(x1-x0,y1-y0,h)/2*3.1*canvas.clientHeight/side});api.shift=0;api.bare=true;const live=api.live;try{paint();const out=document.createElement('canvas'),size=Math.min(canvas.width,canvas.height);out.width=out.height=360;out.getContext('2d').drawImage(canvas,(canvas.width-size)/2,(canvas.height-size)/2,size,size,0,0,360,360);return out.toDataURL('image/png').split(',')[1]}finally{Object.assign(camera,kept);api.shift=shift;api.bare=false;api.live=live;api.draw()}};
  api.draw=()=>{if(!frame)frame=requestAnimationFrame(paint)};
  api.clear=()=>{geometry=new Map();placed=[];tower=null;paths=null;api.mode='model';gl.bindBuffer(gl.ARRAY_BUFFER,pathBuffer);gl.bufferData(gl.ARRAY_BUFFER,1,gl.STATIC_DRAW);api.draw()};
  api.look=name=>{const angle={fit:[-.5,.75],top:[0,1.55],front:[0,.12],right:[Math.PI/2,.12]}[name];camera.yaw=angle[0];camera.pitch=angle[1];camera.target=[bed.x+bed.width/2,bed.y+bed.depth/2,name==='fit'||name==='top'?api.lift:api.side];const wide=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.distance=Math.max(bed.width,bed.depth)*(name==='top'?Math.max(1.72,1.6/wide):Math.max(1.84,2.25/wide));api.draw()};

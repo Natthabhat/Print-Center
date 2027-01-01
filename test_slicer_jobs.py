@@ -231,6 +231,49 @@ class SlicerTests(unittest.TestCase):
         self.assertLessEqual(len(self.slicer.result(self.key)[1].encode()), 150)
         with self.assertRaises(ValueError): self.run_slice(sheet=1, title=['x'])
 
+    def library_project(self, **config):
+        """A project opened from a 3MF in the Model library."""
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, 'w') as z:
+            z.writestr('3D/3dmodel.model', 'x'); z.writestr('Metadata/project_settings.config', json.dumps({'printer_model': 'Qidi Q2', 'nozzle_diameter': ['0.4'], **config}))
+            z.writestr('Metadata/layer_heights_profile.txt', '1|0;0.2')
+        data.seek(0)
+        key = self.slicer.add(None, 'winder.3mf', data, len(data.getvalue()), library_file={'id': 'file-1', 'sha256': 'old'})['project']
+        folder = pathlib.Path(self.temporary.name) / 'slicer' / key
+        part = {'color': 1, 'subtype': 'normal_part', 'groups': [[1, 0, 3]]}
+        (folder / 'model.json').write_text(json.dumps({'seq': 1, 'colors': [], 'objects': [{'id': 1, 'printable': True, 'parts': [part]}, {'id': 2, 'printable': False, 'parts': [part]}]}))
+        return key, folder
+
+    def test_library_project_is_saved_once_confirmed(self):
+        key, folder = self.library_project()
+        item = lambda **c: {'id': 1, 'sheet': 1, 'matrix': IDENTITY, 'x': 5, 'y': -5, 'settings': {}, **c}
+        data = {'process': self.data['process'], 'plate': 'High Temp Plate', 'settings': {'wall_loops': '3'}, 'chosen': {'settings': {'wall_loops': '3'}, 'preset': ''}, 'plates': [{'name': 'ฝา', 'from': 2}],
+                'objects': [item(settings={'wall_loops': '5'}, colors={'1': 33})], 'spools': {'33': '#00ff00'}, 'colors': {'1': [0, '#E2DFCD'], 'x': 1}}
+        self.assertEqual(self.slicer.state(key)['library'], {'id': 'file-1', 'name': 'winder.3mf', 'loses': ['variable layer heights']})
+        self.assertIsNone(self.slicer.state(key)['save'])
+        seq = self.slicer.save(key, data, 'qidi-q2')['save']['seq']
+        job = json.loads((folder / 'save.json').read_text())
+        self.assertEqual((job['base'], job['hidden'], job['changes'], job['spools']), ('0.3mf', [2], {'wall_loops': '3'}, {'33': '#00FF00'}))
+        self.assertEqual(job['note']['colors'], {'1': [0, '#E2DFCD']}); self.assertEqual(job['plates'][0]['from'], 2)
+        with self.assertRaises(ValueError): self.slicer.saved_file(key, seq)
+        (folder / 'library.3mf').write_bytes(b'new'); (folder / 'save-state.json').write_text(json.dumps({'seq': seq, 'state': 'done'}))
+        with self.assertRaises(ValueError): self.slicer.saved_file(key, seq + 1)
+        self.assertEqual(self.slicer.saved_file(key, seq), (folder / 'library.3mf', 'file-1', 'old'))
+        self.slicer.committed(key, 'new')
+        self.assertFalse((folder / 'library.3mf').exists()); self.assertEqual(json.loads((folder / 'project.json').read_text())['library']['sha256'], 'new')
+        for changes in ({'objects': []}, {'plates': []}, {'plates': ['x']}, {'process': ['x']}, {'objects': [item(sheet=2)]}, {'objects': [item(id=9)]}, {'objects': [item(x=None)]}, {'objects': [item(colors={'1': 99})]}, {'objects': [item(matrix=[[0] * 3] * 3)]},
+                        {'objects': [item(settings={'post_process': 'x'})]}, {'settings': {'post_process': 'x'}}, {'chosen': {'settings': {'machine_start_gcode': 'x'}}}, {'spools': {'1': '#000000'}}, {'spools': {'33': 'red'}}):
+            with self.subTest(changes), self.assertRaises(ValueError): self.slicer.save(key, {**data, **changes}, 'qidi-q2')
+
+    def test_settings_for_another_printer_stay_out_of_the_file(self):
+        key, folder = self.library_project(printer_model='Bambu Lab P2S')
+        self.slicer.save(key, {'process': self.data['process'], 'settings': {'wall_loops': '3'}, 'plates': [{'name': ''}], 'objects': [{'id': 1, 'sheet': 1, 'matrix': IDENTITY, 'x': 0, 'y': 0}]}, 'qidi-q2')
+        self.assertEqual(json.loads((folder / 'save.json').read_text())['changes'], {})
+
+    def test_only_library_projects_can_be_saved(self):
+        self.assertIsNone(self.slicer.state(self.key)['library'])
+        with self.assertRaisesRegex(ValueError, 'Model library'): self.slicer.save(self.key, {}, 'qidi-q2')
+
     def test_send_runs_once_in_the_background(self):
         self.run_slice(); self.finish(); seen = []
         def upload(source, length, name): seen.append((source.read(), length, name)); return {'filename': name}

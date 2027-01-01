@@ -21,6 +21,10 @@ TIME_LIMIT = 20 * 60
 GCODE_THUMBNAILS = {'snapmaker-u1': (48, 300)}
 
 
+# Saving has its own request, so the sliced file of a project stays the latest job.
+JOBS = {'job': ('job.json', 'state.json'), 'save': ('save.json', 'save-state.json')}
+
+
 class Cancelled(Exception):
     pass
 
@@ -37,19 +41,20 @@ def read_json(path):
 
 
 class Job:
-    def __init__(self, folder, job):
+    def __init__(self, folder, job, name='job'):
         self.folder, self.data, self.seq = folder, job, job['seq']
+        self.request, self.report = JOBS[name]
         self.state = {'seq': self.seq, 'kind': job.get('kind'), 'state': 'running', 'progress': 0, 'message': 'Starting…'}
         self.checked = 0
 
     def update(self, **values):
         self.state.update(values)
-        write_json(self.folder / 'state.json', self.state)
+        write_json(self.folder / self.report, self.state)
 
     def check(self):
         if time.monotonic() - self.checked < 0.4: return
         self.checked = time.monotonic()
-        latest = read_json(self.folder / 'job.json')
+        latest = read_json(self.folder / self.request)
         if latest is None or latest.get('seq') != self.seq or latest.get('cancel'): raise Cancelled
 
     def work(self, name):
@@ -133,17 +138,39 @@ def read_step(job, path, name):
 
 # ---- inspect -----------------------------------------------------------------------------------
 
-def inspect(job):
-    """Read every source file, then save its parts for slicing and a light mesh for the browser."""
+def read_sources(job, keep=False):
     sources = []
     for index, source in enumerate(job.data['sources']):
         path = job.folder / 'sources' / source['file']
         job.update(progress=int(80 * index / len(job.data['sources'])), message='Reading ' + source['name'])
         if path.suffix in ('.step', '.stp'):
             sources.append((read_step(job, path, source['name']), {}, False))
-        else: sources.append(meshes.read_model(path, source['name']))
+        else: sources.append(meshes.read_model(path, source['name'], keep))
         job.check()
+    return sources
+
+
+def noted(job, objects):
+    """What Print Center wrote into projects it saved: each object's place and settings, and the print settings per source."""
+    saved = {}
+    for index, source in enumerate(job.data['sources']):
+        if not source['file'].endswith('.3mf'): continue
+        with zipfile.ZipFile(job.folder / 'sources' / source['file']) as archive: value = meshes.read_sidecar(archive)
+        mine, rows = [o for o in objects if o['source'] == index], value.get('objects')
+        if not isinstance(rows, list) or len(rows) != len(mine): continue
+        for obj, row in zip(mine, rows):
+            at, own = (row.get('at'), row.get('settings')) if isinstance(row, dict) else (None, None)
+            if isinstance(at, list) and len(at) == 2 and all(type(v) in (int, float) and abs(v) < 2000 for v in at): obj['at'] = at
+            if isinstance(own, dict): obj['own'] = {str(k): v for k, v in list(own.items())[:400] if isinstance(v, str)}
+        saved[index] = {k: value[k] for k in ('profile', 'process', 'preset', 'settings', 'plate', 'colors') if k in value}
+    return saved
+
+
+def inspect(job):
+    """Read every source file, then save its parts for slicing and a light mesh for the browser."""
+    sources = read_sources(job)
     objects, colors = meshes.number_colors(sources)
+    saved = noted(job, objects)
     parts = job.work('parts')
     described, blob, number = [], io.BytesIO(), 0
     for index, obj in enumerate(objects):
@@ -167,12 +194,12 @@ def inspect(job):
             rows.append(row)
             number += 1
         described.append({'id': index, 'name': obj['name'], 'plate': obj['plate'], 'printable': obj['printable'], 'source': obj['source'],
-                          'size': [round(float(x), 2) for x in high - low], 'triangles': faces, 'parts': rows})
+                          'size': [round(float(x), 2) for x in high - low], 'triangles': faces, 'parts': rows, **{k: obj[k] for k in ('at', 'own') if k in obj}})
         job.check()
     job.update(progress=90, message='Preparing the 3D view')
     (job.folder / 'mesh.tmp').write_bytes(blob.getvalue())
     os.replace(job.folder / 'mesh.tmp', job.folder / 'mesh.bin')
-    write_json(job.folder / 'model.json', {'seq': job.seq, 'objects': described, 'colors': colors})
+    write_json(job.folder / 'model.json', {'seq': job.seq, 'objects': described, 'colors': colors, 'saved': saved})
     return {'objects': len(described), 'colors': len(colors)}
 
 
@@ -293,13 +320,134 @@ def slice_model(job):
     return value
 
 
+# ---- save --------------------------------------------------------------------------------------
+
+def filament_numbers(objects, colors, used, base, listed, spools):
+    """Give each colour a filament number of the project. Returns ({colour: number}, [hex of each filament])."""
+    named = {c['id']: re.fullmatch(r'Filament (\d+)', c['name']) for c in colors}
+    own = {p['color'] for o in objects if o['source'] == base for p in o['parts']} | {s for o in objects if o['source'] == base for p in o['parts'] for s in meshes.paint_states(p['paint'])}
+    numbers, hexes = {}, list(listed)
+    for color in colors:
+        if color['id'] in own and named[color['id']]: numbers[color['id']] = int(named[color['id']][1])
+    hexes += [None] * (max([0, *numbers.values()]) - len(hexes))
+    known = {c['id']: c['hex'] for c in colors}
+    for color in sorted(used - set(numbers)):
+        value = spools.get(str(color)) or known.get(color)
+        if value and value in hexes: numbers[color] = hexes.index(value) + 1
+        else:
+            hexes.append(value)
+            numbers[color] = len(hexes)
+    return numbers, hexes
+
+
+def picture(data):
+    from PIL import Image
+    try:
+        image = Image.open(io.BytesIO(base64.b64decode(data)), formats=['PNG'])
+        if max(image.size) > 1024: return None
+        out = io.BytesIO()
+        image.convert('RGBA').save(out, 'PNG', optimize=True)
+        return out.getvalue()
+    except Exception: return None  # a picture is a nicety
+
+
+def save_project(job):
+    """Write the edited project as a 3MF, keeping whatever else was in the file it came from."""
+    data = job.data
+    job.update(progress=2, message='Reading the original file')
+    sources = read_sources(job, keep=True)
+    base = next(i for i, s in enumerate(data['sources']) if s['file'] == data['base'])
+    objects, colors = meshes.number_colors(sources)
+    job.update(progress=60, message='Writing the project')
+    with zipfile.ZipFile(job.folder / 'sources' / data['base']) as original:
+        name = 'Metadata/project_settings.config'
+        try: config = json.loads(original.read(name)) if name in original.namelist() else None
+        except ValueError: config = None
+        listed = meshes.project_colors(original)
+        bed = meshes.file_bed(config or {}) or data['bed']
+        middle = bed[0] + bed[2] / 2, bed[1] + bed[3] / 2
+        swapped = lambda item, c: int(item.get('colors', {}).get(str(c), c))
+        paintings, used = {}, set()
+        for item in data['objects']:
+            if item['id'] >= len(objects): raise ModelError('This model changed. Reload the page and save again.')
+            if item.get('paint'):
+                paintings[item['paint']] = painting = read_json(job.folder / 'paint' / (item['paint'] + '.json'))
+                if not painting: raise ModelError('The painting on this model was not saved. Paint it again.')
+            for part in objects[item['id']]['parts']:
+                if part['subtype'] != 'normal_part': continue
+                used |= {swapped(item, c) for c in (part['color'], *(painting['palette'] if item.get('paint') else meshes.paint_states(part['paint'])))}
+        hidden = [i for i in data.get('hidden', []) if i < len(objects)]
+        used |= {c for i in hidden for p in objects[i]['parts'] if p['subtype'] == 'normal_part' for c in (p['color'], *meshes.paint_states(p['paint']))}
+        used.discard(0)
+        numbers, hexes = filament_numbers(objects, colors, used, base, listed, data.get('spools', {}))
+
+        def dress(source, item):
+            """The object's parts with filament numbers, its own swaps and its own painting."""
+            own = {c: numbers[swapped(item, c)] for c in range(1, 64) if swapped(item, c) in numbers}
+            painting, parts = paintings.get(item.get('paint')), []
+            for index, part in enumerate(source['parts']):
+                paint = part['paint']
+                if part['subtype'] != 'normal_part': color = 0
+                else:
+                    color = own.get(part['color'], 1)
+                    if painting: paint = meshes.remap_paint(meshes.unpack_paint(painting['parts'].get(str(index)), len(part['f'])), {i + 1: own.get(c, 0) for i, c in enumerate(painting['palette'])})
+                    else: paint = meshes.remap_paint(paint, own)
+                parts.append({**part, 'color': color, 'paint': paint})
+            extra = [{**p, 'color': p['extruder'] if source['source'] == base else 0, 'paint': {}} for p in source.get('extra', [])]
+            return {'name': source['name'], 'parts': parts, 'extra': extra, 'meta': source.get('meta', {})}
+        rows = {}
+        for item in data['objects']:
+            key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint')], sort_keys=True)
+            if key not in rows: rows[key] = {**dress(objects[item['id']], item), 'matrix': item['matrix'], 'settings': item['settings'], 'places': []}
+            rows[key]['places'].append((item['plate'], middle[0] + item['x'], middle[1] + item['y'], 1, {'at': [item['x'], item['y']], 'settings': item['own']}))
+        count, layout = len(data['plates']), 'Metadata/model_settings.config'
+        old_count = max(1, original.read(layout).count(b'<plate>') if layout in original.namelist() else 1)
+        for index in hidden:  # switched off in the file and never placed here: they stay as they were
+            source, plate = objects[index], min(objects[index]['plate'], count)
+            solid = np.concatenate([p['v'] for p in source['parts'] if p['subtype'] == 'normal_part'])
+            left, front = meshes.plate_origin(objects[index]['plate'] - 1, old_count, bed[2], bed[3])
+            x, y = (float(solid[:, i].min() + solid[:, i].max()) / 2 - [left, front][i] for i in (0, 1))
+            rows[index] = {**dress(source, {}), 'matrix': np.eye(3).tolist(), 'settings': {}, 'places': [(plate, x, y, 0, {})]}
+        if config:
+            presets = list(PRESETS.values())
+            keys = lambda kind: {k for p in presets for row in p[kind].values() for k in row}
+            meshes.add_filaments(config, hexes, keys('filament'), keys('process') | {k for p in presets for k in p['machine']})
+            changed = []
+            for key, value in data['changes'].items():
+                if key not in config: continue  # a setting only OrcaSlicer has
+                value = data['renamed'].get(key, {}).get(value, value) if isinstance(value, str) else value
+                value = value[0] if isinstance(value, list) else value
+                config[key] = [value] * len(config[key]) if isinstance(config[key], list) else value
+                changed.append(key)
+            marks = config.get('different_settings_to_system')
+            if changed and isinstance(marks, list) and marks: marks[0] = ';'.join(sorted({*filter(None, str(marks[0]).split(';')), *changed}))
+        plates = []
+        for plate in data['plates']:
+            old = 'Metadata/plate_%d.png' % plate['from']
+            image = picture(plate['image']) if plate.get('image') else None
+            if image is None and plate['from'] and old in original.namelist() and original.getinfo(old).file_size < 4 * 1024 ** 2: image = original.read(old)
+            plates.append({**plate, 'image': image})
+        sidecar = {**data['note'], 'colors': {str(numbers[int(c)]): v for c, v in data['note'].get('colors', {}).items() if int(c) in numbers}}
+        if not config: sidecar['filaments'] = hexes
+        job.check()
+        meshes.write_project(job.folder / 'library.tmp', original, list(rows.values()), plates, config, bed, sidecar)
+    job.update(progress=85, message='Checking the new file')
+    # The library file is about to be replaced: read the new one back first.
+    again, _, _ = meshes.read_3mf(job.folder / 'library.tmp')
+    total = lambda items: sum(len(p['f']) for o in items for p in o['parts'])
+    expected = sum(total([row]) * len(row['places']) for row in rows.values())
+    if len(again) != sum(len(row['places']) for row in rows.values()) or total(again) != expected: raise ModelError('The new file did not come out right, so nothing was saved.')
+    os.replace(job.folder / 'library.tmp', job.folder / 'library.3mf')
+    return {'bytes': (job.folder / 'library.3mf').stat().st_size}
+
+
 # ---- loop --------------------------------------------------------------------------------------
 
-def run(folder, data):
-    job = Job(folder, data)
+def run(folder, data, name='job'):
+    job = Job(folder, data, name)
     try:
         job.update()
-        value = {'inspect': inspect, 'slice': slice_model}[data['kind']](job)
+        value = {'inspect': inspect, 'slice': slice_model, 'save': save_project}[data['kind']](job)
         job.update(state='done', progress=100, message='', result=value)
     except Cancelled: job.update(state='cancelled', message='Cancelled')
     except ModelError as error: job.update(state='error', error=str(error))
@@ -308,15 +456,18 @@ def run(folder, data):
         traceback.print_exc()
         job.update(state='error', error='Could not process this model. It may be damaged.')
     finally:
-        for name in ('work', 'convert'): shutil.rmtree(folder / name, ignore_errors=True)
+        for part in ('work', 'convert'): shutil.rmtree(folder / part, ignore_errors=True)
+        (folder / 'library.tmp').unlink(missing_ok=True)
 
 
 def pending():
     rows = []
     for folder in ROOT.iterdir():
-        if not PROJECT.fullmatch(folder.name) or not (path := folder / 'job.json').is_file(): continue
-        job, state = read_json(path), read_json(folder / 'state.json') or {}
-        if job and not job.get('cancel') and (job.get('seq') != state.get('seq') or state.get('state') == 'running'): rows.append((path.stat().st_mtime, folder, job))
+        if not PROJECT.fullmatch(folder.name): continue
+        for name, (request, report) in JOBS.items():
+            if not (path := folder / request).is_file(): continue
+            job, state = read_json(path), read_json(folder / report) or {}
+            if job and not job.get('cancel') and (job.get('seq') != state.get('seq') or state.get('state') == 'running'): rows.append((path.stat().st_mtime, folder, job, name))
     return sorted(rows, key=lambda row: row[0])
 
 

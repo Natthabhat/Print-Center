@@ -700,7 +700,7 @@ def slicer_action(data):
     action, key = data.get('action'), data.get('project')
     if action == 'open':
         row, path = LIBRARY.file(data.get('file'))
-        with path.open('rb') as source: return SLICER.add(key or None, row['filename'], source, row['bytes'], library_model=str(row['model_id']))
+        with path.open('rb') as source: return SLICER.add(key or None, row['filename'], source, row['bytes'], library_model=str(row['model_id']), library_file={'id': str(row['id']), 'sha256': row['sha256']})
     if action == 'remove': return SLICER.remove(key, data.get('file'))
     if action == 'cancel': return SLICER.cancel(key)
     if action == 'preset-save': return SLICER.save_preset(printer_profile(selected(data.get('printer'))), data.get('name'), data.get('base'), data.get('settings'))
@@ -721,6 +721,12 @@ def slicer_action(data):
             CURRENT.printer = printer
             return bambu_files().upload(source, length, name) if plan['profile'] == 'bambu-x2d' else upload_print_file(source, length, name)
         return SLICER.send(key, upload)
+    if action == 'save': return SLICER.save(key, data, printer_profile(selected(data.get('printer'))))
+    if action == 'save-commit':
+        path, file, before = SLICER.saved_file(key, data.get('seq'))
+        row = LIBRARY.replace(file, path, before)
+        SLICER.committed(key, row['sha256'])
+        return {'saved': row['filename'], 'bytes': row['bytes']}
     if action == 'library':
         path, name, plan = SLICER.result(key)
         model = SLICER.state(key)['library_model'] or LIBRARY.create({'title': SLICER.state(key)['name'][:160], 'printer_profile': plan['profile']})['id']
@@ -1316,7 +1322,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply({'sent': True})
                 raise ValueError('Unknown notification action')
             if path == '/api/slicer':
-                if not 0 < length <= 262144: raise ValueError('Invalid slicing request size')
+                if not 0 < length <= 16 * 1024 * 1024: raise ValueError('Invalid slicing request size')  # a saved project brings a picture of each plate
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict): raise ValueError('Invalid slicing request')
                 return self.reply(slicer_action(data))

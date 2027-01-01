@@ -12,6 +12,8 @@ import numpy as np
 MAX_COLORS = 32
 MAX_FACES = 12_000_000
 MAX_XML = 2 * 1024 ** 3
+MARKS = ('paint_supports', 'paint_seam', 'paint_fuzzy_skin')
+SIDECAR = 'Metadata/print_center.json'
 SUBTYPES = ('normal_part', 'negative_part', 'support_enforcer', 'support_blocker')
 HEX = re.compile(r'#?([0-9A-Fa-f]{6})(?:[0-9A-Fa-f]{2})?')
 
@@ -209,7 +211,7 @@ def parse_xml(archive, name, start, end=None):
 
 class ModelFile:
     """One .model file: raw objects, colour groups and build items."""
-    def __init__(self, archive, name):
+    def __init__(self, archive, name, keep=False):
         self.objects, self.items, self.palettes = {}, [], {}
         self.scale = 1.0
         current = palette = None
@@ -225,13 +227,16 @@ class ModelFile:
                 code = a.get('paint_color') or a.get('slic3rpe:mmu_segmentation')
                 if code: current['paint'][len(f)] = code
                 elif 'pid' in a or 'p1' in a: current['props'][len(f)] = (a.get('pid') or current['pid'], int(a.get('p1', 0)))
+                if keep:  # painted supports, seams and fuzzy skin: not used here, but a saved project must not lose them
+                    marks = {k: a[k] for k in MARKS if a.get(k)}
+                    if marks: current['marks'][len(f)] = marks
                 f.append((int(a['v1']), int(a['v2']), int(a['v3'])))
                 return
             tag = tag.rpartition(':')[2]
             if tag == 'model':
                 self.scale = {'micron': 0.001, 'centimeter': 10, 'inch': 25.4, 'foot': 304.8, 'meter': 1000}.get(a.get('unit'), 1.0)
             elif tag == 'object':
-                current = self.objects[a['id']] = {'name': a.get('name', ''), 'v': [], 'f': [], 'paint': {}, 'props': {}, 'components': [],
+                current = self.objects[a['id']] = {'name': a.get('name', ''), 'v': [], 'f': [], 'paint': {}, 'marks': {}, 'props': {}, 'components': [],
                                                    'pid': a.get('pid'), 'pindex': int(a.get('pindex', 0) or 0), 'type': a.get('type', 'model')}
             elif tag == 'component':
                 target = next((v for k, v in a.items() if k.rpartition(':')[2] == 'path'), None)
@@ -296,6 +301,8 @@ def project_colors(archive):
     """Filament colours stored in the project, first filament first."""
     import json
     names = set(archive.namelist())
+    noted = read_sidecar(archive).get('filaments')
+    if isinstance(noted, list): return [color_hex(v) for v in noted[:200]]
     if 'Metadata/project_settings.config' in names and archive.getinfo('Metadata/project_settings.config').file_size < 32 * 1024 ** 2:
         try: values = json.loads(archive.read('Metadata/project_settings.config')).get('filament_colour')
         except ValueError: values = None
@@ -308,8 +315,21 @@ def project_colors(archive):
     return []
 
 
-def read_3mf(path):
-    """Return ([object], {project filament or colour key: hex}). Part colours are source keys."""
+def read_sidecar(archive):
+    """What Print Center noted in a project it saved: where models stood and the print settings. {} if there is none."""
+    import json
+    try:
+        if archive.getinfo(SIDECAR).file_size > 4 * 1024 ** 2: return {}
+        value = json.loads(archive.read(SIDECAR))
+    except (KeyError, ValueError): return {}
+    return value if isinstance(value, dict) and value.get('v') == 1 else {}
+
+
+def read_3mf(path, keep=False):
+    """Return ([object], {project filament or colour key: hex}). Part colours are source keys.
+
+    With keep, objects also carry what slicing ignores (own settings, modifiers, painted supports), for saving the project again.
+    """
     try: archive = zipfile.ZipFile(path)
     except zipfile.BadZipFile: raise ModelError('This 3MF is damaged') from None
     with archive:
@@ -320,7 +340,7 @@ def read_3mf(path):
         def load(target):
             name = lookup.get(posixpath.normpath(target).lstrip('/').lower())
             if name is None: raise ModelError('This 3MF has no model in it')
-            if name not in files: files[name] = ModelFile(archive, name)
+            if name not in files: files[name] = ModelFile(archive, name, keep)
             return files[name]
         root_name = lookup.get('3d/3dmodel.model') or next((n for n in archive.namelist() if n.lower().endswith('.model')), None)
         if root_name is None: raise ModelError('This 3MF has no model in it')
@@ -348,6 +368,7 @@ def read_3mf(path):
             obj = {'name': (meta.get('name') or file.objects.get(key, {}).get('name') or 'Object %d' % (len(objects) + 1))[:80],
                    'plate': plates.get((key, str(seen[key])), plates.get(key, 1)), 'printable': printable, 'parts': []}
             seen[key] += 1
+            if keep: obj.update(meta={k: v for k, v in meta.items() if k and v is not None and k not in ('name', 'extruder', 'module')}, extra=[])
             for leaf, owner, raw, local in leaves(file, key, transform):
                 if raw['type'] in ('support', 'other'): continue
                 v = np.array(raw['v'], np.float64) * owner.scale
@@ -364,7 +385,7 @@ def read_3mf(path):
                     first, last = block['first'], min(block['last'], len(f) - 1)
                     if last < first: continue
                     subtype = block.get('subtype', 'normal_part')
-                    if subtype not in SUBTYPES: continue  # settings modifiers do not apply to the new profile
+                    if subtype not in SUBTYPES and not keep: continue  # settings modifiers do not apply to the new profile
                     extruder = int(block.get('extruder') or 0) or int(meta.get('extruder') or 0)
                     faces = f[first:last + 1]
                     paint = {i - first: c for i, c in raw['paint'].items() if first <= i <= last}
@@ -375,16 +396,20 @@ def read_3mf(path):
                         if usual and (len(props) == len(faces) or default is None): color = usual.most_common(1)[0][0]
                         # A solid-coloured face is a single painted leaf; 'solid' is encoded once numbers are final.
                         paint = {i: ('solid', c) for i, c in by_face.items() if c and c != color}
-                    keep = valid_faces(faces)
-                    if not keep.all():
-                        order = np.cumsum(keep) - 1
-                        paint = {int(order[i]): c for i, c in paint.items() if keep[i]}
-                        faces = faces[keep]
+                    good = valid_faces(faces)
+                    marks = {i - first: m for i, m in raw['marks'].items() if first <= i <= last}
+                    if not good.all():
+                        order = np.cumsum(good) - 1
+                        paint, marks = ({int(order[i]): c for i, c in rows.items() if good[i]} for rows in (paint, marks))
+                        faces = faces[good]
                     if not len(faces): continue
-                    if mirrored and not paint: faces = faces[:, ::-1]
+                    if mirrored and not paint and not marks: faces = faces[:, ::-1]
                     used, compact = np.unique(faces, return_inverse=True)
-                    obj['parts'].append({'name': (block.get('name') or raw['name'] or obj['name'])[:80], 'color': color, 'subtype': subtype,
-                                         'v': v[used], 'f': compact.reshape(-1, 3).astype(np.uint32), 'paint': paint})
+                    row = {'name': (block.get('name') or raw['name'] or obj['name'])[:80], 'color': color, 'subtype': subtype,
+                           'v': v[used], 'f': compact.reshape(-1, 3).astype(np.uint32), 'paint': paint}
+                    if keep: row.update(marks=marks, mirrored=mirrored and bool(paint or marks), extruder=extruder,
+                                        meta={k: v for k, v in part.items() if k and v is not None and k not in ('name', 'extruder', 'subtype', 'matrix', 'first', 'last', 'module') and not k.startswith('source_')})
+                    obj['parts' if subtype in SUBTYPES else 'extra'].append(row)
             if any(p['subtype'] == 'normal_part' for p in obj['parts']): objects.append(obj)
         if not objects:
             if any(re.fullmatch(r'Metadata/plate_\d+\.gcode', n) for n in archive.namelist()):
@@ -398,11 +423,11 @@ def read_3mf(path):
 
 # ---- project -----------------------------------------------------------------------------------
 
-def read_model(path, name):
+def read_model(path, name, keep=False):
     """Read one uploaded file. STEP files are converted to 3MF by the caller first."""
     stem = name.rpartition('.')[0] or name
     kind = path.suffix.lower()
-    if kind == '.3mf': return read_3mf(path)
+    if kind == '.3mf': return read_3mf(path, keep)
     if kind == '.stl':
         v, f = read_stl(path)
         if not len(f): raise ModelError('This model has no usable triangles')
@@ -501,6 +526,19 @@ RELS = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://sche
         '<Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
 
 
+def write_mesh(out, number, v, f, paint, marks=None):
+    """One <object> with its triangles. marks: {face: {attribute: code}} written as they are."""
+    marks = marks or {}
+    notes = {face: ''.join(' %s="%s"' % row for row in {**({'paint_color': paint[face]} if face in paint else {}), **marks.get(face, {})}.items()) for face in {*paint, *marks}}
+    out.write(b'<object id="%d" type="model"><mesh><vertices>' % number)
+    for k in range(0, len(v), 50000):
+        out.write(''.join('<vertex x="%.6g" y="%.6g" z="%.6g"/>' % (x, y, z) for x, y, z in v[k:k + 50000].tolist()).encode())
+    out.write(b'</vertices><triangles>')
+    for k in range(0, len(f), 50000):
+        out.write(''.join('<triangle v1="%d" v2="%d" v3="%d"%s/>' % (a, b, c, notes.get(k + i, '')) for i, (a, b, c) in enumerate(f[k:k + 50000].tolist())).encode())
+    out.write(b'</triangles></mesh></object>')
+
+
 def write_3mf(path, objects, slots):
     """Write [{'name', 'parts', 'matrix': 3x3, 'places': [[x, y]], 'settings': {}}] with every colour renumbered to its printer slot (1-based).
 
@@ -529,15 +567,7 @@ def write_3mf(path, objects, slots):
                     number += 1
                     slot = own.get(part['color'], main)
                     paint = part['paint'] if part.get('slotted') else remap_paint(part['paint'], own)
-                    out.write(b'<object id="%d" type="model"><mesh><vertices>' % number)
-                    v = v - shift
-                    for k in range(0, len(v), 50000):
-                        out.write(''.join('<vertex x="%.6g" y="%.6g" z="%.6g"/>' % (x, y, z) for x, y, z in v[k:k + 50000].tolist()).encode())
-                    out.write(b'</vertices><triangles>')
-                    for k in range(0, len(part['f']), 50000):
-                        out.write(''.join('<triangle v1="%d" v2="%d" v3="%d"%s/>' % (a, b, c, ' paint_color="%s"' % paint[k + i] if k + i in paint else '')
-                                          for i, (a, b, c) in enumerate(part['f'][k:k + 50000].tolist())).encode())
-                    out.write(b'</triangles></mesh></object>')
+                    write_mesh(out, number, v - shift, part['f'], paint)
                     components.append('<component objectid="%d"/>' % number)
                     rows.append('<part id="%d" subtype="%s"><metadata key="name" value=%s/><metadata key="extruder" value="%d"/></part>' % (
                         number, part['subtype'], quoteattr(part['name']), slot))
@@ -550,3 +580,116 @@ def write_3mf(path, objects, slots):
                     build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f 0" printable="1"/>' % (number, x, y))
             out.write(('</resources><build>%s</build></model>' % ''.join(build)).encode())
         archive.writestr('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?><config>%s</config>' % ''.join(config))
+
+
+# ---- saving a project --------------------------------------------------------------------------
+
+def plate_origin(index, count, width, depth):
+    """Where plate number index (from 0) starts in a project: a square-ish grid with a fifth of a plate between them."""
+    root = count ** 0.5
+    columns = round(root) + 1 if root > round(root) else round(root)
+    return index % columns * width * 1.2, -(index // columns) * depth * 1.2
+
+
+def file_bed(config):
+    """The plate in the project's own settings as (x, y, width, depth), or None."""
+    try:
+        points = [[float(v) for v in p.split('x')] for p in config['printable_area']]
+        (x, y), (right, back) = map(min, zip(*points)), map(max, zip(*points))
+    except (KeyError, TypeError, ValueError, AttributeError): return None
+    return (x, y, right - x, back - y) if right > x and back > y else None
+
+
+def add_filaments(config, colors, known, fixed):
+    """Lengthen the project's filament list to these colours; a new filament is a copy of the first one.
+
+    known: settings that are always per filament. fixed: settings that never are.
+    """
+    have = config.get('filament_colour')
+    count, more = len(have) if isinstance(have, list) else 0, len(colors)
+    if not count or more <= count: return
+    for key, value in config.items():
+        if not isinstance(value, list) or not value or len(value) % count: continue
+        if key in ('flush_volumes_matrix', 'flush_volumes_vector', 'different_settings_to_system', 'inherits_group'): continue
+        if not (key.startswith('filament_') or key in known or count > 1 and len(value) == count and key not in fixed and not re.search('area|points|dataset|variant|extruder|nozzle_(?!temp)|wipe_tower', key)): continue
+        each = len(value) // count
+        config[key] = value + [v for n in range(count, more) for v in ([str(n + 1)] * each if key == 'filament_self_index' else value[:each])]
+    config['filament_colour'] = have + [c or '#FFFFFF' for c in colors[count:]]
+    for key in ('filament_multi_colour', 'default_filament_colour'):
+        if key in config and isinstance(config[key], list): config[key] = config[key][:count] + ([c or '#FFFFFF' for c in colors[count:]] if key == 'filament_multi_colour' else [''] * (more - count))
+    matrix, vector = config.get('flush_volumes_matrix'), config.get('flush_volumes_vector')
+    if isinstance(matrix, list) and len(matrix) % count ** 2 == 0:
+        usual = str(max((float(v) for v in matrix), default=0) or 280).removesuffix('.0')
+        config['flush_volumes_matrix'] = [matrix[z * count ** 2 + a * count + b] if a < count and b < count else '0' if a == b else usual
+                                          for z in range(len(matrix) // count ** 2) for a in range(more) for b in range(more)]
+    if isinstance(vector, list) and len(vector) % count == 0: config['flush_volumes_vector'] = vector + vector[:len(vector) // count] * (more - count)
+    for key in ('different_settings_to_system', 'inherits_group'):  # process, each filament, printer
+        value = config.get(key)
+        if isinstance(value, list) and len(value) == count + 2: config[key] = value[:-1] + [value[1]] * (more - count) + value[-1:]
+
+
+def write_project(path, original, objects, plates, config, bed, sidecar):
+    """Write an edited project for OrcaSlicer, Bambu Studio and QIDI Studio.
+
+    original: the open 3MF it came from, for everything that was not edited here. config: its project settings, or None.
+    objects: [{'name', 'parts', 'extra', 'matrix', 'settings', 'places': [(plate from 1, x, y, printable, own note)]}] with filament
+    numbers as colours; places are measured from the corner of the plate. plates: [{'name', 'image': PNG or None, 'from': old number}].
+    """
+    import json
+    from xml.sax.saxutils import quoteattr
+    names = original.namelist()
+    root = next((n for n in names if n.lower() == '3d/3dmodel.model'), None)
+    head = b''
+    if root and 'Metadata/model_settings.config' in names:
+        with original.open(root) as source: head = source.read(256 * 1024).split(b'<resources')[0]
+    metadata = b''.join(re.findall(rb'<metadata name="[^"<>]*"[^<>]*?(?:/>|>[^<]*</metadata>)', head))
+    if b'name="Application"' not in metadata: metadata = b'<metadata name="Application">BambuStudio-02.00.00.00</metadata>'
+    layout, build, members, notes, number = [], [], [[] for _ in plates], [], 0
+    attribute = lambda k, v: '<metadata key=%s value=%s/>' % (quoteattr(k), quoteattr(str(v)))
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
+        pictures = [i for i, p in enumerate(plates, 1) if p['image']]
+        archive.writestr('[Content_Types].xml', TYPES.replace('</Types>', '<Default Extension="png" ContentType="image/png"/></Types>'))
+        archive.writestr('_rels/.rels', RELS if 1 not in pictures else RELS.replace('</Relationships>', '<Relationship Target="/Metadata/plate_1.png" Id="rel-2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/></Relationships>'))
+        with archive.open('3D/3dmodel.model', 'w', force_zip64=True) as out:
+            out.write(b'<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">' + metadata + b'<resources>')
+            for obj in objects:
+                turn = np.array(obj['matrix'], np.float64)
+                turned = [(part, part['v'] @ turn) for part in [*obj['parts'], *obj.get('extra', [])]]
+                solid = np.concatenate([v for part, v in turned if part['subtype'] == 'normal_part'])
+                low, high = solid.min(0), solid.max(0)
+                shift = np.array([(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]])
+                main = next(p['color'] for p in obj['parts'] if p['subtype'] == 'normal_part') or 1
+                components, rows = [], []
+                for part, v in turned:
+                    number += 1
+                    v, flip = v - shift, part.get('mirrored')
+                    # A mirrored part with painted faces keeps its corner order, so it is stored unmirrored and flipped by its transform.
+                    if flip: v = v * [-1, 1, 1]
+                    write_mesh(out, number, v, part['f'], part['paint'], part.get('marks'))
+                    components.append('<component objectid="%d"%s/>' % (number, ' transform="-1 0 0 0 1 0 0 0 1 0 0 0"' if flip else ''))
+                    rows.append('<part id="%d" subtype="%s">%s</part>' % (number, part['subtype'], ''.join(
+                        attribute(k, v) for k, v in {'name': part['name'], **({'extruder': part['color']} if part['color'] else {}), **part.get('meta', {})}.items())))
+                number += 1
+                out.write(('<object id="%d" type="model"><components>%s</components></object>' % (number, ''.join(components))).encode())
+                layout.append('<object id="%d">%s%s</object>' % (number, ''.join(attribute(k, v) for k, v in {'name': obj['name'], 'extruder': main, **obj.get('meta', {}), **obj['settings']}.items()), ''.join(rows)))
+                for copy, (plate, x, y, printable, note) in enumerate(obj['places']):
+                    left, front = plate_origin(plate - 1, len(plates), bed[2], bed[3])
+                    build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f 0" printable="%d"/>' % (number, x + left, y + front, printable))
+                    members[plate - 1].append('<model_instance>%s%s%s</model_instance>' % (attribute('object_id', number), attribute('instance_id', copy), attribute('identify_id', len(build) + 100)))
+                    notes.append(note)
+            out.write(('</resources><build>%s</build></model>' % ''.join(build)).encode())
+        for i, plate in enumerate(plates, 1):
+            if plate['image']: archive.writestr('Metadata/plate_%d.png' % i, plate['image'])
+            layout.append('<plate>%s%s</plate>' % (''.join(attribute(k, v) for k, v in (
+                ('plater_id', i), ('plater_name', plate['name']), ('locked', 'false'), ('filament_map_mode', 'Auto For Flush'), *([('thumbnail_file', 'Metadata/plate_%d.png' % i)] if plate['image'] else []))), ''.join(members[i - 1])))
+        archive.writestr('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?><config>%s</config>' % ''.join(layout))
+        if config: archive.writestr('Metadata/project_settings.config', json.dumps(config, indent=4, ensure_ascii=False))
+        archive.writestr(SIDECAR, json.dumps({'v': 1, **sidecar, 'objects': notes}))
+        # Pauses and colour changes at a layer belong to a plate, whose number may be a new one.
+        stops = 'Metadata/custom_gcode_per_layer.xml'
+        if stops in names and original.getinfo(stops).file_size < 4 * 1024 ** 2:
+            blocks = {m[1]: b for b in re.findall(r'<plate>.*?</plate>', original.read(stops).decode('utf-8', 'replace'), re.S) if (m := re.search(r'<plate_info id="(\d+)"', b))}
+            moved = [blocks[str(p['from'])].replace('<plate_info id="%d"' % p['from'], '<plate_info id="%d"' % i) for i, p in enumerate(plates, 1) if str(p['from']) in blocks]
+            if moved: archive.writestr(stops, '<?xml version="1.0" encoding="utf-8"?>\n<custom_gcodes_per_layer>\n%s\n</custom_gcodes_per_layer>' % '\n'.join(moved))
+        for name in names:  # the project's own presets and attachments
+            if re.fullmatch(r'Metadata/(?:filament|process|machine)_settings_\d+\.config|Auxiliaries/.*[^/]', name): archive.writestr(name, original.read(name))

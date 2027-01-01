@@ -37,6 +37,9 @@ COMMON = {'layer_height', 'wall_loops', 'top_shell_layers', 'bottom_shell_layers
 RENAMED = {'ensure_vertical_shell_thickness': {'enabled': 'ensure_all', '1': 'ensure_all', 'partial': 'ensure_moderate', '0': 'ensure_moderate', 'disabled': 'none'}, 'enable_arc_fitting': {'0': 'disabled', '1': 'enabled'}}
 
 
+def link_file(project): return project['library']['file']
+
+
 def hex_color(value):
     match = re.fullmatch(r'#?([0-9A-Fa-f]{6})(?:[0-9A-Fa-f]{2})?', str(value or ''))
     return '#' + match[1].upper() if match else None
@@ -213,6 +216,13 @@ class Slicer:
             if found: rows.append({'id': 'file:' + source['file'], 'file': source['name'], **found})
         return rows
 
+    @staticmethod
+    def made_for(values, profile):
+        """Whether a 3MF's own settings are for this kind of printer with its usual nozzle."""
+        first = lambda key: str((values[key][0] if isinstance(values.get(key), list) and values[key] else values.get(key)) or '')
+        printer = re.sub(r'\s*\(?0?\.\d+ nozzle\)?.*', '', first('printer_model') or first('printer_settings_id')).strip()
+        return bool(re.fullmatch(PRINTER_NAMES[profile], printer, re.I)) and float(first('nozzle_diameter') or 0.4) == 0.4
+
     def file_profile(self, path, profile):
         with zipfile.ZipFile(path) as archive:
             name = 'Metadata/project_settings.config'
@@ -221,7 +231,7 @@ class Slicer:
         first = lambda key: str((values[key][0] if isinstance(values.get(key), list) and values[key] else values.get(key)) or '')
         if not first('layer_height'): return None
         printer = first('printer_model') or first('printer_settings_id')
-        exact = bool(re.fullmatch(PRINTER_NAMES[profile], re.sub(r'\s*\(?0?\.\d+ nozzle\)?.*', '', printer).strip(), re.I)) and float(first('nozzle_diameter') or 0.4) == 0.4
+        exact = self.made_for(values, profile)
         page, raw, catalog = self.settings_page(profile), self.raw(profile), self.catalog(profile)
         # Start from this printer's own preset of the same name, otherwise the closest layer height.
         stem, height = (first('inherits_group') or first('print_settings_id')).split(' @')[0].strip().lower(), float(first('layer_height'))
@@ -283,8 +293,11 @@ class Slicer:
         self.write(folder / 'project.json', project)
         self.write(folder / 'job.json', {'seq': project['seq'], 'kind': kind, **values})
 
-    def add(self, key, name, source, length, library_model=''):
-        """Add a model to a project (or a new one) and start reading it."""
+    def add(self, key, name, source, length, library_model='', library_file=None):
+        """Add a model to a project (or a new one) and start reading it.
+
+        library_file: {'id', 'sha256'} of the Model library file it is, so an edited project can be saved back to it.
+        """
         name = self.source_name(name)
         if not 0 < length <= LIMIT: raise ValueError('Models can be up to 200 MB')
         with self.lock:
@@ -300,6 +313,7 @@ class Slicer:
                 folder = self.root / key
                 (folder / 'sources').mkdir(parents=True, mode=0o700)
                 project = {'name': name.rpartition('.')[0], 'sources': [], 'seq': 0, 'next': 0, 'library_model': library_model, 'plan': None}
+                if library_file and name.lower().endswith('.3mf'): project['library'] = {'file': '0.3mf', 'name': name, **library_file}
             file = '%d%s' % (project['next'], pathlib.PurePosixPath(name).suffix.lower())
             project['next'] += 1
             self.write(folder / 'project.json', project)
@@ -340,7 +354,116 @@ class Slicer:
         if state.get('seq') != job.get('seq'):
             state = {'seq': job.get('seq'), 'kind': job.get('kind'), 'state': 'cancelled' if job.get('cancel') else 'queued', 'progress': 0, 'message': 'Waiting for the slicer…' if self.worker_ready() else 'The slicer service is not running'}
         elif job.get('cancel') and state.get('state') == 'running': state = {**state, 'state': 'cancelled'}
-        return {'project': key, 'name': project['name'], 'sources': project['sources'], 'library_model': project.get('library_model') or '', 'job': state, 'plan': project.get('plan'), 'send': self.sends.get(key)}
+        return {'project': key, 'name': project['name'], 'sources': project['sources'], 'library_model': project.get('library_model') or '', 'job': state, 'plan': project.get('plan'), 'send': self.sends.get(key),
+                'library': self.library_link(folder, project), 'save': self.save_state(folder)}
+
+    # ---- saving to the Model library ----
+    def library_link(self, folder, project):
+        """The library 3MF this project was opened from, while that model is still part of it."""
+        link = project.get('library')
+        if not link or link['file'] not in [s['file'] for s in project['sources']]: return None
+        return {'id': link['id'], 'name': link['name'], 'loses': self.file_notes(folder / 'sources' / link['file'])}
+
+    def save_state(self, folder):
+        request, state = self.read(folder / 'save.json'), self.read(folder / 'save-state.json') or {}
+        if not request: return None
+        if state.get('seq') != request['seq']: return {'seq': request['seq'], 'state': 'queued', 'progress': 0}
+        return {k: state.get(k) for k in ('seq', 'state', 'progress', 'error')}
+
+    def file_notes(self, path):
+        """Parts of a 3MF that saving from here cannot keep, in words."""
+        try: known = ('notes', str(path), path.stat().st_mtime_ns)
+        except OSError: return []
+        if known not in self.names:
+            found = []
+            try:
+                with zipfile.ZipFile(path) as archive:
+                    names = set(archive.namelist())
+                    size = lambda n: archive.getinfo(n).file_size if n in names else 0
+                    if size('Metadata/layer_heights_profile.txt'): found.append('variable layer heights')
+                    if b'<range' in (archive.read('Metadata/layer_config_ranges.xml') if 0 < size('Metadata/layer_config_ranges.xml') < 4 * 1024 ** 2 else b''): found.append('settings for a height range')
+                    config = archive.read('Metadata/model_settings.config') if 0 < size('Metadata/model_settings.config') < 32 * 1024 ** 2 else b''
+                    if b'<text_info' in config or b'<slic3rpe:text' in config or b'<BambuStudioShape' in config: found.append('editable text or SVG (its shape stays)')
+                    if b'<connector ' in (archive.read('Metadata/cut_information.xml') if 0 < size('Metadata/cut_information.xml') < 4 * 1024 ** 2 else b''): found.append('cut connectors')
+                    if 'Metadata/Slic3r_PE.config' in names: found.append('PrusaSlicer print settings')
+            except Exception: found = []
+            self.names[known] = found
+        return self.names[known]
+
+    def save(self, key, data, profile):
+        """Queue writing the edited project as a 3MF. Nothing in the library changes until commit."""
+        catalog, model, raw = self.catalog(profile), self.model(key), self.raw(profile)
+        folder, project = self.folder(key), self.read(self.folder(key) / 'project.json')
+        link = self.library_link(folder, project)
+        if not link: raise ValueError('This project was not opened from a 3MF in the Model library')
+        base = raw['process'].get(data.get('process')) if isinstance(data.get('process'), str) else None
+        if base is None: raise ValueError('Choose a print quality')
+        number = lambda v, limit: type(v) in (int, float) and math.isfinite(v) and abs(v) <= limit
+        rows, plates = data.get('objects'), data.get('plates')
+        if not isinstance(plates, list) or not 1 <= len(plates) <= 99 or not all(isinstance(p, dict) for p in plates): raise ValueError('Invalid plates')
+        if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_ITEMS: raise ValueError('There is nothing on the plates to save')
+        by_id, objects = {o['id']: o for o in model['objects']}, []
+        for item in rows:
+            source = by_id.get(item.get('id')) if isinstance(item, dict) else None
+            if source is None: raise ValueError('This model changed. Reload the page and save again.')
+            matrix, swaps = self.turn(item.get('matrix')), item.get('colors') or {}
+            if not (type(item.get('sheet')) is int and 1 <= item['sheet'] <= len(plates) and number(item.get('x'), 3000) and number(item.get('y'), 3000)): raise ValueError('Invalid position')
+            if not isinstance(swaps, dict) or not all(k.isdecimal() and type(v) is int and 1 <= v <= LAST_COLOR for k, v in swaps.items()): raise ValueError('Invalid object colours')
+            own = self.checked(profile, 'process', item.get('settings'), base, own=True)
+            row = {'id': source['id'], 'plate': item['sheet'], 'matrix': matrix, 'x': round(item['x'], 4), 'y': round(item['y'], 4), 'settings': {k: ','.join(v) if isinstance(v, list) else v for k, v in own.items()}, 'own': item.get('settings') or {}}
+            if swaps: row['colors'] = swaps
+            if item.get('paint') is not None: self.paint(key, item['paint']); row['paint'] = item['paint']
+            objects.append(row)
+        sheets = []
+        for plate in plates:
+            title, image, old = plate.get('name') or '', plate.get('image'), plate.get('from')
+            if not isinstance(title, str) or len(title) > 200: raise ValueError('Invalid plate name')
+            sheets.append({'name': self.plate_title(title), 'from': old if type(old) is int and 0 < old < 1000 else 0, 'image': image if isinstance(image, str) and len(image) < 1_400_000 else None})
+        spools = data.get('spools') or {}
+        if not isinstance(spools, dict) or not all(k.isdecimal() and 32 < int(k) <= LAST_COLOR and re.fullmatch('#[0-9A-Fa-f]{6}', str(v)) for k, v in spools.items()): raise ValueError('Invalid object colours')
+        note, chosen = {'profile': profile}, data.get('chosen') or {}
+        if not isinstance(chosen, dict): raise ValueError('Invalid print settings')
+        if 'settings' in chosen:
+            self.checked(profile, 'process', chosen['settings'], base)
+            note.update(process=data['process'], settings=chosen['settings'], preset=str(chosen.get('preset') or '')[:80])
+        if data.get('plate') in PLATES[profile]: note['plate'] = data['plate']
+        colors = data.get('colors') or {}
+        if isinstance(colors, dict): note['colors'] = {k: v for k, v in colors.items() if k.isdecimal() and isinstance(v, list) and len(v) == 2 and type(v[0]) is int and re.fullmatch('#[0-9A-Fa-f]{6}', str(v[1]))}
+        # Settings changed here also go into the project's own settings, if it is for this printer.
+        changes, path = self.checked(profile, 'process', data.get('settings'), base), folder / 'sources' / link_file(project)
+        try:
+            with zipfile.ZipFile(path) as archive: values = json.loads(archive.read('Metadata/project_settings.config'))
+            fits = self.made_for(values, profile)
+        except (KeyError, ValueError, OSError, zipfile.BadZipFile): values, fits = {}, False
+        renamed = {}
+        for name, names in RENAMED.items():
+            if str(values.get(name)) in names: renamed[name] = {new: old for old, new in reversed(list(names.items())) if old.isdecimal() == str(values[name]).isdecimal()}
+        on, bed = {r['id'] for r in objects}, catalog['bed']
+        with self.lock:
+            project = self.read(folder / 'project.json')
+            project['saves'] = project.get('saves', 0) + 1
+            self.write(folder / 'project.json', project)
+            (folder / 'library.3mf').unlink(missing_ok=True)
+            self.write(folder / 'save.json', {'seq': project['saves'], 'kind': 'save', 'sources': project['sources'], 'base': link_file(project), 'objects': objects, 'plates': sheets, 'spools': {k: v.upper() for k, v in spools.items()},
+                                              'hidden': [o['id'] for o in model['objects'] if not o['printable'] and o['id'] not in on], 'bed': [bed['x'], bed['y'], bed['width'], bed['depth']],
+                                              'changes': changes if fits else {}, 'renamed': renamed, 'note': note})
+        return self.state(key)
+
+    def saved_file(self, key, seq):
+        """The finished 3MF of that save and the library file it replaces: (path, library id, hash the library file had)."""
+        folder = self.folder(key)
+        state, project = self.save_state(folder) or {}, self.read(folder / 'project.json')
+        path = folder / 'library.3mf'
+        if state.get('seq') != seq or state.get('state') != 'done' or not path.is_file() or not self.library_link(folder, project): raise ValueError('Nothing is ready to save. Press Save again.')
+        return path, project['library']['id'], project['library'].get('sha256')
+
+    def committed(self, key, sha256):
+        with self.lock:
+            folder = self.folder(key)
+            project = self.read(folder / 'project.json')
+            project['library']['sha256'] = sha256
+            self.write(folder / 'project.json', project)
+            (folder / 'library.3mf').unlink(missing_ok=True)
 
     def model(self, key):
         folder = self.folder(key)
@@ -434,6 +557,15 @@ class Slicer:
         return path, mime
 
     # ---- slicing ----
+    @staticmethod
+    def turn(matrix):
+        """An object's rotation and scale, checked."""
+        if not (isinstance(matrix, list) and len(matrix) == 3 and all(isinstance(r, list) and len(r) == 3 and all(type(v) in (int, float) and math.isfinite(v) and abs(v) <= 1000 for v in r) for r in matrix)):
+            raise ValueError('Invalid rotation or scale')
+        a, b, c = matrix
+        if (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) < 1e-9: raise ValueError('Invalid rotation or scale')
+        return matrix
+
     def slice(self, key, data, profile, printer, slots):
         """Check the browser's choices against the printer's real slots, then queue the job."""
         catalog, model = self.catalog(profile), self.model(key)
@@ -464,12 +596,8 @@ class Slicer:
         if not isinstance(wanted, list) or len(wanted) > MAX_ITEMS: raise ValueError('Slice up to %d objects at a time' % MAX_ITEMS)
         for item in wanted:
             source = by_id.get(item.get('id')) if isinstance(item, dict) else None
-            matrix = item.get('matrix') if source else None
             if source is None: raise ValueError('This model changed. Reload the page and slice again.')
-            if not (isinstance(matrix, list) and len(matrix) == 3 and all(isinstance(r, list) and len(r) == 3 and all(type(v) in (int, float) and math.isfinite(v) and abs(v) <= 1000 for v in r) for r in matrix)):
-                raise ValueError('Invalid rotation or scale')
-            a, b, c = matrix
-            if (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) < 1e-9: raise ValueError('Invalid rotation or scale')
+            matrix = self.turn(item.get('matrix'))
             x, y = place(item.get('x'), item.get('y'), source.get('name') or 'An object')
             own = self.checked(profile, 'process', item.get('settings'), base, own=True)
             if own: self.fill_solid(own, own.get('sparse_infill_density', whole['sparse_infill_density']), own.get('sparse_infill_pattern', settings.get('sparse_infill_pattern', whole['sparse_infill_pattern'])))
