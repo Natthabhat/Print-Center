@@ -58,6 +58,13 @@ def start_settings(data, variables):
         else: lines.append('SAVE_VARIABLE VARIABLE=enable_polar_cooler VALUE=%d' % data[key])
     return '\n'.join(lines)
 
+def right_spool(data, tool, sliced, held):
+    """A spool fits when it holds the sliced type, or still what the printer reported when another type was chosen on purpose."""
+    seen = data.get('materials')
+    seen = seen.get(str(tool)) if isinstance(seen, dict) else None
+    held = str(held or '').upper()
+    return held not in ('', 'EMPTY') and held in (sliced.upper(), seen.upper() if isinstance(seen, str) else None)
+
 def mapping_script(data, status, filaments):
     box = status.get('multi_color_controller',{})
     if not box.get('hardware',{}).get('connected'): raise ValueError('Multimaterial box is disconnected')
@@ -80,7 +87,7 @@ def mapping_script(data, status, filaments):
         if type(slot) is not int or not 0 <= slot < count or slot in used: raise ValueError('Select a different connected slot for each color')
         if status.get(f'box_stepper slot{slot}',{}).get('runout_button') != 0: raise ValueError('Selected box slot is empty')
         material = box.get('slots',{}).get('materials',{}).get(f'slot{slot}',{}).get('filament',{})
-        if material.get('type','').upper() != f['type'].upper(): raise ValueError('Selected slot material must match '+f['type'])
+        if not right_spool(data, f['tool'], f['type'], material.get('type')): raise ValueError('Selected slot material must match '+f['type'])
         used.add(slot)
         lines.append(f'SAVE_VARIABLE VARIABLE=value_t{f["tool"]} VALUE="\'slot{slot}\'"')
     return '\n'.join(lines)

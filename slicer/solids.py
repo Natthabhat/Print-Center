@@ -511,7 +511,7 @@ def cut(bench, objects, job, **_):
         solid = bench.solid(part)
         above, below = (solid ^ tongue, solid - slot) if groove else solid.split_by_plane(tuple(out), float(out @ at))
         for pieces, piece in ((upper, above), (lower, below)):
-            if made := bench.part(piece, part): pieces.append([made, piece])
+            if piece.volume() > .01 and (made := bench.part(piece, part)): pieces.append([made, piece])
     solids = lambda pieces: [p for p in pieces if p[0]['subtype'] == SOLID]
     if not solids(upper) or not solids(lower): raise ModelError('The cut does not go through the model. Move the plane into it.')
     pins, holes, model = [], [], None

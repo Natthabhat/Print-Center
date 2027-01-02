@@ -20,7 +20,7 @@ from bambu import BambuFeed, validate_credentials
 from bambu_camera import BambuCamera
 from bambu_files import BambuFiles
 from camera_monitor import SnapmakerCamera
-from box_control import adapt_box, parse_catalog, box_script, plate_filaments, mapping_script, start_options, start_settings
+from box_control import adapt_box, parse_catalog, box_script, plate_filaments, mapping_script, right_spool, start_options, start_settings
 from slicer_jobs import Slicer, printer_slots, spare_slots
 from parametric import Parametric
 import json, os, pathlib, secrets, urllib.request, urllib.parse, urllib.error, threading, ipaddress, time, posixpath, zipfile, io, re, math
@@ -1484,7 +1484,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(mapping,dict):raise ValueError('Select filament slots')
                     for f in plate['filaments']:
                         slot=slots.get(mapping.get(str(f['id'])))
-                        if not slot or slot.get('material','Empty').upper()!=f['type'].upper():raise ValueError('Choose a loaded AMS slot matching each filament material')
+                        if not slot or not right_spool(data,f['id'],f['type'],slot.get('material')):raise ValueError('Choose a loaded AMS slot matching each filament material')
                     data['bambu_plate']=plate
                     return self.reply({'ok':True,'result':feed.command(data)})
                 if data.get('action') in ('file_trash','file_restore'):

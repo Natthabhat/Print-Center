@@ -172,6 +172,8 @@ def noted(job, objects):
         for obj, row in zip(mine, rows):
             at, own = (row.get('at'), row.get('settings')) if isinstance(row, dict) else (None, None)
             if isinstance(at, list) and len(at) == 2 and all(type(v) in (int, float) and abs(v) < 2000 for v in at): obj['at'] = at
+            z = row.get('z') if isinstance(row, dict) else None
+            if type(z) in (int, float) and -5000 <= z < 0: obj['z'] = z
             if isinstance(own, dict): obj['own'] = {str(k): v for k, v in list(own.items())[:400] if isinstance(v, str)}
         saved[index] = {k: value[k] for k in ('profile', 'process', 'preset', 'settings', 'plate', 'colors') if k in value}
     return saved
@@ -223,7 +225,7 @@ def describe(job, objects, parts, blob, first=0, number=0):
             rows.append(row)
             number += 1
         described.append({'id': index, 'name': obj['name'], 'plate': obj['plate'], 'printable': obj['printable'], 'source': obj['source'],
-                          'size': [round(float(x), 2) for x in high - low], 'triangles': faces, 'parts': rows, **{k: obj[k] for k in ('at', 'own') if k in obj}})
+                          'size': [round(float(x), 2) for x in high - low], 'triangles': faces, 'parts': rows, **{k: obj[k] for k in ('at', 'own', 'z') if k in obj}})
         job.check()
     return described
 
@@ -293,7 +295,7 @@ def on_plate(folder, model, item):
                 parts[-1][name] = {face: known[code] for face, code in codes.items() if known[code]}
             if row.get('mirrored'): solids.turn_over(parts[-1])
     low, high = solids.bounds([p for p in parts if p['subtype'] == 'normal_part'])
-    shift = np.array([item['x'] - (low[0] + high[0]) / 2, item['y'] - (low[1] + high[1]) / 2, -low[2]])
+    shift = np.array([item['x'] - (low[0] + high[0]) / 2, item['y'] - (low[1] + high[1]) / 2, item.get('z', 0) - low[2]])
     for part in parts: part['v'] = part['v'] + shift
     return {'name': source['name'], 'parts': parts}
 
@@ -309,10 +311,12 @@ def edit_model(job):
     made, report = solids.run(data, objects, job.work('edit-work'))
     job.check()
     job.update(progress=70, message='Preparing the 3D view')
-    results, first = [], len(model['objects'])
+    results, first, sunk = [], len(model['objects']), data.get('op') == 'parts' or any(item.get('z') for item in data['objects'])
     for index, obj in enumerate(made):
         low, high = solids.bounds([p for p in obj['parts'] if p['subtype'] == 'normal_part'])
         row = {'index': index, 'role': obj.get('role', ''), 'x': round(float(low[0] + high[0]) / 2, 4), 'y': round(float(low[1] + high[1]) / 2, 4)}
+        # What was sunk into the plate, or a part pulled below it, stays there unless it is laid down anew or nothing of it would be left.
+        if sunk and low[2] < -.005 and high[2] > .05 and data.get('place', {}).get(obj.get('role'), 'keep') == 'keep': row['z'] = round(float(low[2]), 4)
         for name, field in (('paint', 'trees'), *((k, k) for k in MARKS)):
             if not (value := solids.painting(obj['parts'], field)): continue
             key = secrets.token_hex(16)
@@ -342,7 +346,7 @@ def load_objects(folder, wanted, slots):
     objects = {}
     for item in wanted:
         # Copies that share rotation, scale and settings are one object with several places.
-        key = shape_key(item)
+        key = (shape_key(item), item.get('z', 0))
         if key in objects:
             objects[key]['places'].append([item['x'], item['y']])
             continue
@@ -359,7 +363,7 @@ def load_objects(folder, wanted, slots):
             if slotted: paint = meshes.remap_paint(meshes.unpack_paint(painting['parts'].get(str(index)), len(f)), {i + 1: own.get(c, 0) for i, c in enumerate(painting['palette'])})
             parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'settings': part_settings(item, index, row), 'v': v, 'f': f, 'paint': paint, 'slotted': slotted, 'mirrored': row.get('mirrored')})
             if row['subtype'] == 'normal_part': parts[-1]['marks'] = by_face(marks_of(folder, item, index, len(f), read_json(folder / 'parts' / ('%d.marks.json' % row['part']))))
-        objects[key] = {'slots': own, 'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'places': [[item['x'], item['y']]], 'settings': item['settings']}
+        objects[key] = {'slots': own, 'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'places': [[item['x'], item['y']]], 'z': item.get('z', 0), 'settings': item['settings']}
     return list(objects.values())
 
 
@@ -369,7 +373,8 @@ def check_places(objects, machine):
     tall = float(machine.get('printable_height') or 250) + 0.05
     for obj in objects:
         points = np.concatenate([p['v'] for p in obj['parts'] if p['subtype'] == 'normal_part']) @ np.array(obj['matrix'], np.float64)
-        half, height = np.ptp(points[:, :2], 0) / 2, np.ptp(points[:, 2])
+        half, height = np.ptp(points[:, :2], 0) / 2, np.ptp(points[:, 2]) + obj['z']
+        if height < .05: raise ModelError('%s is completely under the plate. Raise it first.' % obj['name'])
         if height > tall: raise ModelError('%s is %.0f mm tall. This printer prints up to %.0f mm.' % (obj['name'], height, tall))
         if any((np.array(place) - half < low).any() or (np.array(place) + half > high).any() for place in obj['places']):
             raise ModelError('%s reaches past the edge of the plate. Move it, or use Arrange.' % obj['name'])
@@ -413,7 +418,9 @@ def slice_model(job):
         write_json(work / names[-1], value)
     result = run_orca(job, ['--load-settings', 'machine.json;process.json', '--load-filaments', ';'.join(names),
                             # Without this, spools that share one profile count as one filament and lose the prime tower.
-                            '--filament-colour', ';'.join(f['color'] for f in data['filaments']), '--arrange', '0', '--ensure-on-bed',
+                            '--filament-colour', ';'.join(f['color'] for f in data['filaments']), '--arrange', '0',
+                            # This would lift a model that is sunk into the plate on purpose.
+                            *([] if any(o['z'] for o in objects) else ['--ensure-on-bed']),
                             '--slice', '0', '--export-3mf', 'print.gcode.3mf', 'model.3mf'], work)
     out = work / 'out'
     package, gcode = out / 'print.gcode.3mf', out / 'plate_1.gcode'
@@ -532,9 +539,9 @@ def save_project(job):
             return {'name': source['name'], 'parts': parts, 'extra': extra, 'meta': source.get('meta', {})}
         rows = {}
         for item in data['objects']:
-            key = shape_key(item)
-            if key not in rows: rows[key] = {**dress(objects[item['id']], item), 'matrix': item['matrix'], 'settings': item['settings'], 'places': []}
-            rows[key]['places'].append((item['plate'], middle[0] + item['x'], middle[1] + item['y'], 1, {'at': [item['x'], item['y']], 'settings': item['own']}))
+            key = (shape_key(item), item.get('z', 0))
+            if key not in rows: rows[key] = {**dress(objects[item['id']], item), 'matrix': item['matrix'], 'z': item.get('z', 0), 'settings': item['settings'], 'places': []}
+            rows[key]['places'].append((item['plate'], middle[0] + item['x'], middle[1] + item['y'], 1, {'at': [item['x'], item['y']], 'settings': item['own'], **({'z': item['z']} if item.get('z') else {})}))
         count, layout = len(data['plates']), 'Metadata/model_settings.config'
         old_count = max(1, original.read(layout).count(b'<plate>') if layout in original.namelist() else 1)
         for index in hidden:  # switched off in the file and never placed here: they stay as they were

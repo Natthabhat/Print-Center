@@ -166,6 +166,15 @@ class MarkFileTests(unittest.TestCase):
             self.assertEqual(size(again, face), size(part, 2))
             volume = solids.solid_volume(again['v'].astype(float), (again['f'][:, ::-1] if flip else again['f']).astype(int)); self.assertAlmostEqual(volume, 1000 / 6, delta=.1)
 
+    def test_sunk_into_the_plate(self):
+        """The file keeps the depth, and layer heights set by a modifier count from the plate."""
+        obj = meshes.read_3mf(self.write(''))[0][0]; part = obj['parts'][0]; part['color'] = part['color'] or 1
+        band = {**part, 'subtype': 'modifier_part', 'color': 0, 'paint': {}, 'marks': {}, 'settings': {'layer_height': '0.1'}}
+        for z, low, high in ((0, 0, 10), (-4, 0, 6)):
+            out = self.work / 'sunk.3mf'; meshes.write_3mf(out, [{'name': 'a', 'parts': [part, band], 'places': [(5, 5)], 'z': z, 'settings': {}, 'matrix': FLAT}], {1: 1})
+            self.assertAlmostEqual(float(min(p['v'][:, 2].min() for p in meshes.read_3mf(out)[0][0]['parts'])), z, places=3)
+            with zipfile.ZipFile(out) as z_: self.assertIn('min_z="%.4f" max_z="%.4f"' % (low, high), z_.read('Metadata/layer_config_ranges.xml').decode())
+
     def test_painting_replaces_what_the_file_had(self):
         import worker
         key = 'c' * 32; (self.work / 'paint').mkdir(); own = {'paint_supports': {'0': '4', '1': '8'}, 'paint_seam': {'3': '4'}, 'paint_fuzzy_skin': {'2': '4'}}

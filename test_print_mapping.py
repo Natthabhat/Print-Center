@@ -1,5 +1,5 @@
 import unittest
-from box_control import plate_filaments, mapping_script
+from box_control import plate_filaments, mapping_script, right_spool
 
 class PrintMappingTests(unittest.TestCase):
     def setUp(self):
@@ -16,6 +16,18 @@ class PrintMappingTests(unittest.TestCase):
             with self.assertRaises(ValueError):mapping_script({'use_box':True,'mapping':mapping},self.s,self.f)
         self.s['multi_color_controller']['slots']['materials']['slot0']['filament']['type']='PLA'
         with self.assertRaises(ValueError):mapping_script({'use_box':True,'mapping':{'0':0}},self.s,self.f)
+    def test_another_type_chosen_on_purpose(self):
+        start=lambda **data:mapping_script({'use_box':True,'mapping':{'0':0},**data},self.s,self.f)
+        self.s['multi_color_controller']['slots']['materials']['slot0']['filament']['type']='PLA'
+        self.assertIn('slot0',start(materials={'0':'PLA'}))
+        self.s['multi_color_controller']['slots']['materials']['slot0']['filament']['type']='PETG'
+        self.assertIn('slot0',start(materials={'0':'ABS'}))
+        self.s['multi_color_controller']['slots']['materials']['slot0']['filament']['type']='PLA'
+        for materials in ({'0':'PETG'},{'0':'ABS'},{'0':''},{'0':1},{},[],None):
+            with self.subTest(materials),self.assertRaises(ValueError):start(materials=materials)
+    def test_an_empty_spool_never_fits(self):
+        for held in ('Empty','',None):self.assertFalse(right_spool({'materials':{'1':'Empty'}},1,'PLA',held))
+        self.assertTrue(right_spool({},1,'PLA','pla'));self.assertFalse(right_spool({},1,'PLA','PETG'))
     def test_external_spool_and_print_guard(self):
         with self.assertRaises(ValueError):mapping_script({'use_box':False},self.s,self.f)
         self.s['box_extras']['e_endstop_state']=1

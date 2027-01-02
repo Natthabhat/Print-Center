@@ -584,7 +584,7 @@ def write_3mf(path, objects, slots):
                 low, high = solid.min(0), solid.max(0)
                 shift = np.array([(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, low[2]])
                 main = own.get(next(p['color'] for p in obj['parts'] if p['subtype'] == 'normal_part'), 1)
-                heights.append(height_ranges(turned, low[2], high[2]))
+                heights.append(height_ranges(turned, low[2] - obj.get('z', 0), high[2]))
                 components, rows = [], []
                 for part, v in turned:
                     number += 1
@@ -604,7 +604,7 @@ def write_3mf(path, objects, slots):
                 config.append('<object id="%d"><metadata key="name" value=%s/><metadata key="extruder" value="%d"/>%s%s</object>' % (
                     number, quoteattr(obj['name']), main, extra, ''.join(rows)))
                 for x, y in obj['places']:
-                    build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f 0" printable="1"/>' % (number, x, y))
+                    build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f %.4f" printable="1"/>' % (number, x, y, obj.get('z', 0)))
             out.write(('</resources><build>%s</build></model>' % ''.join(build)).encode())
         archive.writestr('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?><config>%s</config>' % ''.join(config))
         if any(heights):
@@ -705,7 +705,7 @@ def write_project(path, original, objects, plates, config, bed, sidecar):
                 layout.append('<object id="%d">%s%s</object>' % (number, ''.join(attribute(k, v) for k, v in {'name': obj['name'], 'extruder': main, **obj.get('meta', {}), **obj['settings']}.items()), ''.join(rows)))
                 for copy, (plate, x, y, printable, note) in enumerate(obj['places']):
                     left, front = plate_origin(plate - 1, len(plates), bed[2], bed[3])
-                    build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f 0" printable="%d"/>' % (number, x + left, y + front, printable))
+                    build.append('<item objectid="%d" transform="1 0 0 0 1 0 0 0 1 %.4f %.4f %.4f" printable="%d"/>' % (number, x + left, y + front, obj.get('z', 0), printable))
                     members[plate - 1].append('<model_instance>%s%s%s</model_instance>' % (attribute('object_id', number), attribute('instance_id', copy), attribute('identify_id', len(build) + 100)))
                     notes.append(note)
             out.write(('</resources><build>%s</build></model>' % ''.join(build)).encode())

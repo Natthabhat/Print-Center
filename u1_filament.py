@@ -116,7 +116,8 @@ def start_script(toolheads, status):
         if type(index) is not int or index not in rows or index in used: raise ValueError('Select a different toolhead for each colour')
         row = rows[index]
         if not row['material']: raise ValueError('%s has no filament loaded' % row['name'])
-        if row['material'].upper() != str(item.get('material') or '').upper(): raise ValueError('%s now holds %s. Slice again for the filament that is loaded.' % (row['name'], row['material']))
+        # Either what it held when the profile was chosen, or the type the file was sliced for.
+        if row['material'].upper() not in {str(item.get(k) or '').upper() for k in ('material', 'sliced')}: raise ValueError('%s now holds %s. Slice again for the filament that is loaded.' % (row['name'], row['material']))
         if row['color'] != item.get('color'): raise ValueError('The colour in %s changed since slicing. Slice again.' % row['name'])
         used.add(index)
     lines = ['SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=%d MAP_EXTRUDER=%d' % (n, n) for n in range(SLOTS)]

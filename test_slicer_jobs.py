@@ -50,6 +50,7 @@ class U1Tests(unittest.TestCase):
         try:
             script = u1_filament.start_script([{'slot': 2, 'material': 'PETG', 'color': '#FFFFFF'}, {'slot': 1, 'material': 'PETG', 'color': '#FFFFFF'}], {})
             self.assertIn('CONFIG_EXTRUDER=3 MAP_EXTRUDER=3', script); self.assertTrue(script.endswith('EXTRUDERS=1,2'))
+            self.assertTrue(u1_filament.start_script([{'slot': 1, 'material': 'PLA', 'sliced': 'PETG', 'color': '#FFFFFF'}], {}))
             for bad in ([], [{'slot': 0, 'material': 'PETG', 'color': '#FFFFFF'}], [{'slot': 1, 'material': 'PLA', 'color': '#FFFFFF'}], [{'slot': 1, 'material': 'PETG', 'color': '#000000'}], [{'slot': 1, 'material': 'PETG', 'color': '#FFFFFF'}] * 2, [{'slot': '1\nM112'}]):
                 with self.assertRaises(ValueError): u1_filament.start_script(bad, {})
         finally: u1_filament.slots, u1_filament.printer_busy = original, busy
@@ -89,8 +90,19 @@ class SlicerTests(unittest.TestCase):
         self.assertEqual(job['objects'][1]['settings'], {'sparse_infill_density': '100%', 'sparse_infill_pattern': 'rectilinear'})
         self.assertEqual([(s['slot'], s['tool'], s['color']) for s in self.slicer.state(self.key)['plan']['slots']], [(0, 0, '#E2DFCD'), (1, 1, '#1714B0')])
 
+    def test_another_type_than_the_printer_reports(self):
+        self.run_slice(filaments={**self.data['filaments'], '0': self.pla})
+        self.assertEqual([(s['label'], s['material'], s['holds']) for s in self.slicer.state(self.key)['plan']['slots']], [('A1', 'PLA', 'PETG'), ('A2', 'PETG', 'PETG')])
+        self.assertEqual(json.loads((self.folder / 'job.json').read_text())['filaments'][0]['preset'], self.pla)
+
+    def test_sunk_into_the_plate(self):
+        self.run_slice(objects=[thing(z=-3.5), thing(z=0), thing()])
+        self.assertEqual([o.get('z') for o in json.loads((self.folder / 'job.json').read_text())['objects']], [-3.5, None, None])
+        for z in (1, '-1', True, None, float('nan'), -9e9):
+            with self.subTest(z), self.assertRaises(ValueError): self.run_slice(objects=[thing(z=z)])
+
     def test_bad_choices_are_refused(self):
-        bad = [{'colors': {'1': 3, '2': 0}}, {'colors': {'1': 1}}, {'colors': {'1': 16, '2': 0}}, {'filaments': {}}, {'colors': {'1': 2, '2': 2}, 'filaments': {'2': self.data['filaments']['0']}},
+        bad = [{'colors': {'1': 3, '2': 0}}, {'colors': {'1': 1}}, {'colors': {'1': 16, '2': 0}}, {'filaments': {}}, {'filaments': {**self.data['filaments'], '0': 'PLA'}},
                {'process': '../x'}, {'plate': 'x'}, {'sheet': 0}, {'sheet': '2'}, {'sheet': True}, {'objects': []}, {'objects': [thing(matrix=[[0, 0, 0]] * 3)]}, {'objects': [thing(matrix=[[float('nan'), 0, 0], [0, 1, 0], [0, 0, 1]])]},
                {'objects': [thing(matrix=[[-1, 0, 0], [0, 1, 0], [0, 0, 1]])]}, {'objects': [thing(x=None)]}, {'objects': [thing(x=400)]}, {'objects': [thing(y=float('inf'))]}, {'objects': [thing()] * 101}, {'objects': [thing(id=9)]},
                {'objects': [thing(settings={'enable_prime_tower': '0'})]}, {'tower': {'x': 1}}, {'tower': {'x': 900, 'y': 0}},

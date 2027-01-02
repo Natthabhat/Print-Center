@@ -410,6 +410,7 @@ class Slicer:
             source = by_id.get(item['id']) if type(record(item).get('id')) is int else None
             if source is None: raise ValueError('This model changed. Reload the page and try again.')
             row = {'id': source['id'], 'matrix': self.turn(item.get('matrix')), 'x': number(item.get('x'), -5000, 5000, 'position'), 'y': number(item.get('y'), -5000, 5000, 'position')}
+            if z := self.sunk(item): row['z'] = z
             swaps = record(item.get('colors') or {})
             if not all(k.isdecimal() for k in swaps): raise ValueError('Invalid object colours')
             if swaps: row['colors'] = {k: color(v) for k, v in swaps.items()}
@@ -570,6 +571,7 @@ class Slicer:
             own = self.checked(profile, 'process', item.get('settings'), base, own=True)
             row = {'id': source['id'], 'plate': item['sheet'], 'matrix': matrix, 'x': round(item['x'], 4), 'y': round(item['y'], 4), 'settings': {k: ','.join(v) if isinstance(v, list) else v for k, v in own.items()}, 'own': item.get('settings') or {}}
             if swaps: row['colors'] = swaps
+            if z := self.sunk(item): row['z'] = z
             if parts := self.part_settings(profile, item, source, base): row['parts'] = parts
             self.painted(key, item, row)
             objects.append(row)
@@ -763,6 +765,13 @@ class Slicer:
         if (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) < 1e-9: raise ValueError('Invalid rotation or scale')
         return matrix
 
+    @staticmethod
+    def sunk(item):
+        """How far a model is sunk into the plate, in mm: 0 or less. What is under the plate is not printed."""
+        z = item.get('z', 0)
+        if type(z) not in (int, float) or not math.isfinite(z) or not -5000 <= z <= 0: raise ValueError('Invalid height')
+        return round(z, 4)
+
     def slice(self, key, data, profile, printer, slots):
         """Check the browser's choices against the printer's real slots, then queue the job."""
         catalog, model = self.catalog(profile), self.model(key)
@@ -802,6 +811,7 @@ class Slicer:
             swaps = item.get('colors') or {}
             if not isinstance(swaps, dict) or not all(k.isdecimal() and type(v) is int and 1 <= v <= LAST_COLOR for k, v in swaps.items()): raise ValueError('Invalid object colours')
             if swaps: row['colors'] = swaps
+            if z := self.sunk(item): row['z'] = z
             if parts := self.part_settings(profile, item, source, base): row['parts'] = parts
             self.painted(key, item, row)
             objects.append(row)
@@ -828,8 +838,6 @@ class Slicer:
         for slot in used:
             preset = presets.get(chosen.get(str(slot)))
             if preset is None: raise ValueError('Choose a filament profile for ' + available[slot]['label'])
-            material = available[slot]['material']
-            if material and preset['type'].upper() != material.upper(): raise ValueError('%s holds %s. Choose a %s profile.' % (available[slot]['label'], material, material))
             picked[slot] = preset
         external = available[used[0]]['external']
         # Filament number = printer slot, so the G-code's tools already point at the right spools.
@@ -850,7 +858,7 @@ class Slicer:
             own = self.checked(profile, 'filament', tuned.get(str(slot)), raw['filament'][preset['id']]) if slot in picked else {}
             rows.append({'preset': preset['id'], 'color': (available.get(slot) or {}).get('color') or '#888888', 'settings': own})
         plan = {'printer': printer['id'], 'printer_name': printer['name'], 'profile': profile, 'external': external, 'process': data['process'], 'sheet': sheet, 'title': title,
-                'slots': [{'slot': s, 'tool': index[s], 'label': available[s]['label'], 'material': picked[s]['type'], 'color': available[s]['color'], 'preset': picked[s]['name']} for s in used]}
+                'slots': [{'slot': s, 'tool': index[s], 'label': available[s]['label'], 'material': picked[s]['type'], 'holds': available[s]['material'], 'color': available[s]['color'], 'preset': picked[s]['name']} for s in used]}
         with self.lock:
             folder = self.folder(key)
             project = self.read(folder / 'project.json')
