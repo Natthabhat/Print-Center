@@ -1,6 +1,6 @@
 import copy, io, json, pathlib, tempfile, time, unittest, unittest.mock, zipfile
 import slicer_jobs, u1_filament
-from box_control import adapt_box, box_script, mapping_script
+from box_control import adapt_box, box_script, mapping_script, parse_brands
 from slicer_jobs import Slicer, printer_slots, spare_slots
 
 IDENTITY = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
@@ -36,6 +36,17 @@ class BoxFormatTests(unittest.TestCase):
         script = mapping_script({'use_box': True, 'mapping': {'0': 1}}, status, [{'tool': 0, 'type': 'PETG'}])
         self.assertIn("value_t0 VALUE=\"'slot1'\"", script)
         with self.assertRaises(ValueError): box_script({'mode': 'load', 'slot': 0}, status, {})
+
+    def test_changing_a_slot_on_the_new_firmware(self):
+        catalog = {'brands': parse_brands({'QIDI PC/ABS-FR': {'filament_vendor': 'QIDI', 'type': 'PC-ABS-FR'}, 'Generic PETG': {'filament_vendor': 'Generic', 'type': 'PETG'}, "Bad Name' X": {'filament_vendor': 'Bad'}})}
+        self.assertEqual(catalog['brands'], {'QIDI': [{'name': 'PC/ABS-FR', 'type': 'PC-ABS-FR'}], 'Generic': [{'name': 'PETG', 'type': 'PETG'}]})
+        status, good = adapt_box(new_box()), {'mode': 'material', 'slot': 1, 'vendor': 'QIDI', 'filament': 'PC/ABS-FR', 'color': '#b71c1c'}
+        self.assertEqual(box_script(good, status, catalog), "UPDATE_FILAMENT_INFORMATION SLOT=1 COLOR='B71C1C' VENDOR='QIDI' FILAMENT='PC/ABS-FR'")
+        self.assertIn('SLOT=16 ', box_script({**good, 'slot': 16}, status, catalog))
+        for bad in ({'slot': 3}, {'slot': 4}, {'vendor': 'Generic'}, {'vendor': ['QIDI']}, {'filament': "PETG' X"}, {'color': '#12345'}, {'color': "#FFFFFF' X=1"}, {'color': None}):
+            with self.assertRaises(ValueError, msg=bad): box_script({**good, **bad}, status, catalog)
+        with self.assertRaises(ValueError): box_script(good, {**status, 'print_stats': {'state': 'printing'}}, catalog)
+        with self.assertRaises(ValueError): box_script(good, status, {})
 
     def test_slots(self):
         rows = printer_slots('qidi-q2', adapt_box(new_box()))

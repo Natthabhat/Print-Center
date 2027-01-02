@@ -100,6 +100,22 @@ def parse_catalog(text):
         'colors':dict(cfg['colordict']), 'vendors':dict(cfg['vendor_list'])
     }
 
+def parse_brands(items):
+    """Brands and filaments the newer firmware knows, from its own list: {'QIDI': [{'name': 'PLA Basic', 'type': 'PLA'}]}."""
+    brands = {}
+    for key, item in items.items():
+        brand = str(item.get('filament_vendor') or key.split(' ')[0])
+        name = key[len(brand)+1:] if key.startswith(brand+' ') else key
+        if all(re.fullmatch(r'[A-Za-z0-9 .+/()_-]{1,60}',text) for text in (brand,name)):
+            brands.setdefault(brand,[]).append({'name':name,'type':str(item.get('type') or '')})
+    return brands
+
+def holds_filament(slot, status):
+    """Whether a spool is in this slot. The external spool has no sensor, so it always counts as there."""
+    box = status['multi_color_controller']
+    loaded = box.get('slots',{}).get('last_loaded') == f'slot{slot}' and box.get('extruder',{}).get('loaded')
+    return slot == 16 or bool(loaded) or status.get(f'box_stepper slot{slot}',{}).get('runout_button') == 0
+
 def box_script(data, status, catalog):
     box = status.get('multi_color_controller')
     if not box or not box.get('hardware',{}).get('connected'):
@@ -116,11 +132,18 @@ def box_script(data, status, catalog):
         if key not in ('enable_box','auto_read_rfid','auto_init_detect','auto_reload_detect') or type(data.get('value')) is not int or data['value'] not in (0,1):
             raise ValueError('Invalid box setting')
         return f'SAVE_VARIABLE VARIABLE={key} VALUE={data["value"]}'
-    if box['hardware'].get('view_only'): raise ValueError('This printer’s new firmware uses different box commands. Use the printer screen to load, unload or edit filament.')
+    new = box['hardware'].get('view_only')
+    if new and mode != 'material': raise ValueError('This printer’s new firmware uses different box commands. Use the printer screen to load, unload or eject filament.')
     slot = data.get('slot')
     count = min(4,max(0,int(box['hardware'].get('box_count',0)))) * 4
     if type(slot) is not int or not (0 <= slot < count or slot == 16):
         raise ValueError('Select a connected box slot or external spool')
+    if mode == 'material' and new:
+        brand, name, color = (data.get(key) for key in ('vendor','filament','color'))
+        if not isinstance(brand,str) or not any(row['name'] == name for row in catalog.get('brands',{}).get(brand,[])): raise ValueError('Choose a brand and filament this printer knows')
+        if not isinstance(color,str) or not re.fullmatch(r'#[0-9A-Fa-f]{6}',color): raise ValueError('Choose a color')
+        if not holds_filament(slot,status): raise ValueError('This slot is empty. Put a spool in first.')
+        return f"UPDATE_FILAMENT_INFORMATION SLOT={slot} COLOR='{color[1:].upper()}' VENDOR='{brand}' FILAMENT='{name}'"
     if mode == 'material':
         lines = []
         for key,category in [('vendor','vendors'),('filament','filaments'),('color','colors')]:

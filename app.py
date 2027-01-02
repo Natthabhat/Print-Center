@@ -20,7 +20,7 @@ from bambu import BambuFeed, validate_credentials
 from bambu_camera import BambuCamera
 from bambu_files import BambuFiles
 from camera_monitor import SnapmakerCamera
-from box_control import adapt_box, parse_catalog, box_script, plate_filaments, mapping_script, right_spool, start_options, start_settings
+from box_control import adapt_box, parse_catalog, parse_brands, box_script, plate_filaments, mapping_script, right_spool, start_options, start_settings
 from slicer_jobs import Slicer, printer_slots, spare_slots
 from parametric import Parametric
 import json, os, pathlib, secrets, urllib.request, urllib.parse, urllib.error, threading, ipaddress, time, posixpath, zipfile, io, re, math
@@ -114,6 +114,15 @@ def box_catalog():
     req = urllib.request.Request(p['url']+'/server/files/config/officiall_filas_list.cfg',headers=headers)
     with urllib.request.build_opener(NoRedirect).open(req,timeout=8) as response:
         value = parse_catalog(response.read(262145).decode('utf-8'))
+    # Newer Qidi firmware keeps its brands and filaments in a second list, one per nozzle size.
+    try: nozzle = float(heater_config().get('extruder',{}).get('nozzle_diameter') or 0.4)
+    except (TypeError,ValueError): nozzle = 0.4
+    if nozzle not in (0.2,0.4,0.6,0.8): nozzle = 0.4
+    req = urllib.request.Request(p['url']+f'/server/files/config/.qidi_filaments/filament-{nozzle}.json',headers=headers)
+    try:
+        with urllib.request.build_opener(NoRedirect).open(req,timeout=8) as response: value['brands'] = parse_brands(json.loads(response.read(1048577)))
+    except urllib.error.HTTPError as error:
+        if error.code != 404: raise
     with LOCK: CACHE[key] = value
     return value
 

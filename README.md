@@ -17,7 +17,7 @@ It runs on an Ubuntu server that can reach your printers over the local network.
 - **Handles on the model:** drag arrows to move a model, rings to turn it, and boxes to scale it. Lay on face shows the sides it can rest on, and the cut plane has its own rings and height handle. The blue arrow sinks a model into the plate; that part is not printed.
 - **Edit models:** cut a model in two with plugs, dowels, snaps or a dovetail; combine models with union, difference and intersection; add shapes, Thai or Latin text and SVG drawings; and give part of a model its own settings with modifiers, negative parts and support blockers or enforcers. You can also measure, mirror, split, join, simplify and repair models. Painted colors, supports and seams stay on the edited models.
 - **Make models to size:** add OpenSCAD files with customizer settings (the format MakerWorld uses) under **Tools**, change them in a form with a live 3D view, then open the result in the slicer.
-- **Choose filament:** configure a supported Qidi multimaterial box and map a print's colors to loaded slots.
+- **Choose filament:** configure a supported Qidi multimaterial box, set each slot's brand, filament, and color, and map a print's colors to loaded slots.
 - **Review activity:** see printer statistics, print history, and console logs.
 - **Record timelapses:** select recording before a print, then play or download the rendered MP4 from the printer files panel.
 - **Customize the dashboard:** choose visible temperature sensors and controls, and save timelapse settings separately for each printer.
