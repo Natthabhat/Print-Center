@@ -204,6 +204,13 @@ def describe(job, objects, parts, blob, first=0, number=0):
             np.savez(parts / ('%d.npz' % number), v=part['v'], f=part['f'])
             write_json(parts / ('%d.json' % number), {str(k): c for k, c in part['paint'].items()})
             row = {'part': number, 'name': part['name'], 'color': part['color'], 'subtype': part['subtype'], 'painted': bool(part['paint'])}
+            if part.get('marks') and part['subtype'] == 'normal_part':
+                marks = {}
+                for face, values in part['marks'].items():
+                    for name, code in values.items(): marks.setdefault(name, {})[str(face)] = code
+                write_json(parts / ('%d.marks.json' % number), marks)
+                row['marks'] = [name for name, attribute in MARKS.items() if attribute in marks]
+            if part.get('mirrored'): row['mirrored'] = True
             if part.get('settings'): row['settings'] = part['settings']
             if part.get('meta'): row['own'] = {str(k): v for k, v in list(part['meta'].items())[:400] if isinstance(v, str)}
             v, f, groups = meshes.display_mesh(part)
@@ -228,14 +235,43 @@ def part_settings(item, index, part):
     return item.get('parts', {}).get(str(index), part.get('settings') or {})
 
 
+MARKS = {'supports': 'paint_supports', 'seam': 'paint_seam'}
+
+
+def load_painting(folder, key):
+    value = read_json(folder / 'paint' / (key + '.json')) if re.fullmatch('[0-9a-f]{32}', key) else None
+    if not value: raise ModelError('The painting on this model was not saved. Paint it again.')
+    return value
+
+
+def marks_of(folder, item, index, faces, own):
+    """Painted supports and seams of a part: {3MF attribute: {face: code}}. Painting done here replaces what its file came with."""
+    marks = {name: {int(face): code for face, code in rows.items()} for name, rows in (own or {}).items()}
+    for name, attribute in MARKS.items():
+        if not item.get(name): continue
+        value = load_painting(folder, item[name])
+        marks[attribute] = meshes.remap_paint(meshes.unpack_paint(value['parts'].get(str(index)), faces), dict(enumerate(value['palette'], 1)))
+    return {name: rows for name, rows in marks.items() if rows}
+
+
+def by_face(marks):
+    rows = {}
+    for name, codes in marks.items():
+        for face, code in codes.items(): rows.setdefault(face, {})[name] = code
+    return rows
+
+
+def shape_key(item):
+    return json.dumps([item['id'], item['matrix'], item['settings'], *(item.get(k) for k in ('colors', 'paint', *MARKS, 'parts'))], sort_keys=True)
+
+
 def on_plate(folder, model, item):
     """An object as it stands on the plate, with project colours and its own painting."""
     source = next((o for o in model['objects'] if o['id'] == item['id']), None)
     if source is None: raise ModelError('This model changed. Reload the page and try again.')
     swaps = {int(k): c for k, c in item.get('colors', {}).items()}
     shown = lambda c: swaps.get(c, c)
-    painted = read_json(folder / 'paint' / (item['paint'] + '.json')) if item.get('paint') else None
-    if item.get('paint') and not painted: raise ModelError('The painting on this model was not saved. Paint it again.')
+    painted = load_painting(folder, item['paint']) if item.get('paint') else None
     parts = []
     for index, row in enumerate(source['parts']):
         with np.load(folder / 'parts' / ('%d.npz' % row['part']), allow_pickle=False) as data: v, f = data['v'].astype(np.float64), data['f'].astype(np.int64)
@@ -249,6 +285,13 @@ def on_plate(folder, model, item):
         trees = {code: meshes.map_tree(meshes.decode_paint(code), states) for code in set(paint.values())}
         parts.append({'name': row['name'], 'subtype': row['subtype'], 'color': shown(row['color']), 'settings': part_settings(item, index, row),
                       'v': v @ np.array(item['matrix'], np.float64), 'f': f, 'trees': {face: trees[code] for face, code in paint.items() if trees[code]}})
+        if row['subtype'] == 'normal_part':
+            marks = marks_of(folder, item, index, len(f), read_json(folder / 'parts' / ('%d.marks.json' % row['part'])))
+            for name, attribute in MARKS.items():
+                codes = marks.get(attribute, {})
+                known = {code: meshes.decode_paint(code) for code in set(codes.values())}
+                parts[-1][name] = {face: known[code] for face, code in codes.items() if known[code]}
+            if row.get('mirrored'): solids.turn_over(parts[-1])
     low, high = solids.bounds([p for p in parts if p['subtype'] == 'normal_part'])
     shift = np.array([item['x'] - (low[0] + high[0]) / 2, item['y'] - (low[1] + high[1]) / 2, -low[2]])
     for part in parts: part['v'] = part['v'] + shift
@@ -270,11 +313,12 @@ def edit_model(job):
     for index, obj in enumerate(made):
         low, high = solids.bounds([p for p in obj['parts'] if p['subtype'] == 'normal_part'])
         row = {'index': index, 'role': obj.get('role', ''), 'x': round(float(low[0] + high[0]) / 2, 4), 'y': round(float(low[1] + high[1]) / 2, 4)}
-        if value := solids.painting(obj['parts']):
+        for name, field in (('paint', 'trees'), *((k, k) for k in MARKS)):
+            if not (value := solids.painting(obj['parts'], field)): continue
             key = secrets.token_hex(16)
             (folder / 'paint').mkdir(mode=0o700, exist_ok=True)
             write_json(folder / 'paint' / (key + '.json'), value[0])
-            row['paint'] = {'key': key, 'used': value[1]}
+            row[name] = {'key': key, 'used': value[1]}
         for part in obj['parts']: part['paint'] = {}
         results.append(row)
     solids.save_made(folder / 'sources' / data['file'], made)
@@ -298,7 +342,7 @@ def load_objects(folder, wanted, slots):
     objects = {}
     for item in wanted:
         # Copies that share rotation, scale and settings are one object with several places.
-        key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint'), item.get('parts')], sort_keys=True)
+        key = shape_key(item)
         if key in objects:
             objects[key]['places'].append([item['x'], item['y']])
             continue
@@ -307,15 +351,14 @@ def load_objects(folder, wanted, slots):
         # This object's own colours: some may have been swapped for another spool.
         swaps = {int(k): c for k, c in item.get('colors', {}).items()}
         own = {c: slots[swaps.get(c, c)] for c in range(1, 64) if swaps.get(c, c) in slots}
-        parts, painting = [], None
-        if item.get('paint'):
-            if not re.fullmatch('[0-9a-f]{32}', item['paint']) or not (painting := read_json(folder / 'paint' / (item['paint'] + '.json'))): raise ModelError('The painting on this model was not saved. Paint it again.')
+        parts, painting = [], load_painting(folder, item['paint']) if item.get('paint') else None
         for index, row in enumerate(source['parts']):
             with np.load(folder / 'parts' / ('%d.npz' % row['part']), allow_pickle=False) as data: v, f = data['v'], data['f']
             paint = {int(k): c for k, c in read_json(folder / 'parts' / ('%d.json' % row['part'])).items()}
             slotted = bool(painting) and row['subtype'] == 'normal_part'
             if slotted: paint = meshes.remap_paint(meshes.unpack_paint(painting['parts'].get(str(index)), len(f)), {i + 1: own.get(c, 0) for i, c in enumerate(painting['palette'])})
-            parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'settings': part_settings(item, index, row), 'v': v, 'f': f, 'paint': paint, 'slotted': slotted})
+            parts.append({'name': row['name'], 'color': row['color'], 'subtype': row['subtype'], 'settings': part_settings(item, index, row), 'v': v, 'f': f, 'paint': paint, 'slotted': slotted, 'mirrored': row.get('mirrored')})
+            if row['subtype'] == 'normal_part': parts[-1]['marks'] = by_face(marks_of(folder, item, index, len(f), read_json(folder / 'parts' / ('%d.marks.json' % row['part']))))
         objects[key] = {'slots': own, 'name': source['name'], 'parts': parts, 'matrix': item['matrix'], 'places': [[item['x'], item['y']]], 'settings': item['settings']}
     return list(objects.values())
 
@@ -458,8 +501,7 @@ def save_project(job):
         for item in data['objects']:
             if item['id'] >= len(objects): raise ModelError('This model changed. Reload the page and save again.')
             if item.get('paint'):
-                paintings[item['paint']] = painting = read_json(job.folder / 'paint' / (item['paint'] + '.json'))
-                if not painting: raise ModelError('The painting on this model was not saved. Paint it again.')
+                paintings[item['paint']] = painting = load_painting(job.folder, item['paint'])
             for part in objects[item['id']]['parts']:
                 if part['subtype'] != 'normal_part':
                     if part['color']: used.add(swapped(item, part['color']))
@@ -481,12 +523,16 @@ def save_project(job):
                     color = own.get(part['color'], 1)
                     if painting: paint = meshes.remap_paint(meshes.unpack_paint(painting['parts'].get(str(index)), len(part['f'])), {i + 1: own.get(c, 0) for i, c in enumerate(painting['palette'])})
                     else: paint = meshes.remap_paint(paint, own)
-                parts.append({**part, 'color': color, 'paint': paint, **({'meta': part_settings(item, index, part)} if str(index) in item.get('parts', {}) or part.get('settings') else {})})
+                own_marks = {}
+                for face, values in (part.get('marks') or {}).items():
+                    for name, code in values.items(): own_marks.setdefault(name, {})[face] = code
+                marks = by_face(marks_of(job.folder, item, index, len(part['f']), own_marks) if part['subtype'] == 'normal_part' else own_marks)
+                parts.append({**part, 'color': color, 'paint': paint, 'marks': marks, **({'meta': part_settings(item, index, part)} if str(index) in item.get('parts', {}) or part.get('settings') else {})})
             extra = [{**p, 'color': p['extruder'] if source['source'] == base else 0, 'paint': {}} for p in source.get('extra', [])]
             return {'name': source['name'], 'parts': parts, 'extra': extra, 'meta': source.get('meta', {})}
         rows = {}
         for item in data['objects']:
-            key = json.dumps([item['id'], item['matrix'], item['settings'], item.get('colors'), item.get('paint'), item.get('parts')], sort_keys=True)
+            key = shape_key(item)
             if key not in rows: rows[key] = {**dress(objects[item['id']], item), 'matrix': item['matrix'], 'settings': item['settings'], 'places': []}
             rows[key]['places'].append((item['plate'], middle[0] + item['x'], middle[1] + item['y'], 1, {'at': [item['x'], item['y']], 'settings': item['own']}))
         count, layout = len(data['plates']), 'Metadata/model_settings.config'

@@ -12,7 +12,7 @@ import numpy as np
 MAX_COLORS = 32
 MAX_FACES = 12_000_000
 MAX_XML = 2 * 1024 ** 3
-MARKS = ('paint_supports', 'paint_seam', 'paint_fuzzy_skin')
+MARKS = {'paint_supports': 'slic3rpe:custom_supports', 'paint_seam': 'slic3rpe:custom_seam', 'paint_fuzzy_skin': 'slic3rpe:fuzzy_skin'}  # OrcaSlicer's name: PrusaSlicer's
 SIDECAR = 'Metadata/print_center.json'
 SUBTYPES = ('normal_part', 'negative_part', 'modifier_part', 'support_enforcer', 'support_blocker')
 HEX = re.compile(r'#?([0-9A-Fa-f]{6})(?:[0-9A-Fa-f]{2})?')
@@ -227,8 +227,8 @@ class ModelFile:
                 code = a.get('paint_color') or a.get('slic3rpe:mmu_segmentation')
                 if code: current['paint'][len(f)] = code
                 elif 'pid' in a or 'p1' in a: current['props'][len(f)] = (a.get('pid') or current['pid'], int(a.get('p1', 0)))
-                if keep:  # painted supports, seams and fuzzy skin: not used here, but a saved project must not lose them
-                    marks = {k: a[k] for k in MARKS if a.get(k)}
+                if len(a) > 3:
+                    marks = {k: a.get(k) or a[other] for k, other in MARKS.items() if a.get(k) or a.get(other)}
                     if marks: current['marks'][len(f)] = marks
                 f.append((int(a['v1']), int(a['v2']), int(a['v3'])))
                 return
@@ -408,7 +408,8 @@ def read_3mf(path, keep=False):
                     if subtype == 'modifier_part': color = int(block.get('extruder') or 0)  # 0: it does not change the colour
                     row = {'name': (block.get('name') or raw['name'] or obj['name'])[:80], 'color': color, 'subtype': subtype,
                            'v': v[used], 'f': compact.reshape(-1, 3).astype(np.uint32), 'paint': paint}
-                    if keep: row.update(marks=marks, mirrored=mirrored and bool(paint or marks), extruder=extruder)
+                    row.update(marks=marks, mirrored=mirrored and bool(paint or marks))
+                    if keep: row['extruder'] = extruder
                     row.update(meta={k: v for k, v in part.items() if k and v is not None and k not in ('name', 'extruder', 'subtype', 'matrix', 'first', 'last', 'module') and not k.startswith('source_')})
                     obj['parts' if subtype in SUBTYPES else 'extra'].append(row)
             if any(p['subtype'] == 'normal_part' for p in obj['parts']): objects.append(obj)
@@ -516,6 +517,7 @@ def display_mesh(part, limit=900_000):
         v, f = v[first], inverse[f].astype(np.uint32).reshape(-1, 3)
         keep = valid_faces(f)
         f, state = f[keep], state[keep]
+    if part.get('mirrored'): f = f[:, ::-1]  # outside out again: the page works out from this which way a face looks
     order = np.argsort(state, kind='stable')
     f, state = f[order], state[order]
     values, starts, counts = np.unique(state, return_index=True, return_counts=True)
@@ -561,7 +563,8 @@ def height_ranges(parts, low, high):
 def write_3mf(path, objects, slots):
     """Write [{'name', 'parts', 'matrix': 3x3, 'places': [[x, y]], 'settings': {}}] with every colour renumbered to its printer slot (1-based).
 
-    An object's own 'slots' replace the shared ones; the paint of a 'slotted' part is numbered already.
+    An object's own 'slots' replace the shared ones; the paint of a 'slotted' part is numbered already. 'marks' are its painted
+    supports and seams. A 'mirrored' part keeps the corner order its paint needs, so it is flipped by its transform.
 
     A place is where the middle of the object's outline goes on the plate; its lowest point always sits on it.
     """
@@ -590,8 +593,9 @@ def write_3mf(path, objects, slots):
                     extruder = '' if part['subtype'] == 'modifier_part' and part['color'] not in own else '<metadata key="extruder" value="%d"/>' % slot
                     extruder += ''.join('<metadata key=%s value=%s/>' % (quoteattr(k), quoteattr(str(v))) for k, v in part.get('settings', {}).items())
                     paint = part['paint'] if part.get('slotted') else remap_paint(part['paint'], own)
-                    write_mesh(out, number, v - shift, part['f'], paint)
-                    components.append('<component objectid="%d"/>' % number)
+                    flip = part.get('mirrored')
+                    write_mesh(out, number, (v - shift) * ([-1, 1, 1] if flip else 1), part['f'], paint, part.get('marks'))
+                    components.append('<component objectid="%d"%s/>' % (number, ' transform="-1 0 0 0 1 0 0 0 1 0 0 0"' if flip else ''))
                     rows.append('<part id="%d" subtype="%s"><metadata key="name" value=%s/>%s</part>' % (
                         number, part['subtype'], quoteattr(part['name']), extruder))
                 number += 1

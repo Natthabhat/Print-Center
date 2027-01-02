@@ -2,7 +2,8 @@
 
 Everything works in plate coordinates (millimetres, the plate at z = 0) on objects as they stand there, so a result needs
 no rotation or scale of its own. A part is {'name', 'subtype', 'color', 'settings', 'v': float64[n,3], 'f': int64[m,3],
-'trees': {face: paint}}, where paint is a project colour or a split tree of them (see meshes.decode_paint). Manifold does the
+'trees': {face: paint}}, where paint is a project colour or a split tree of them (see meshes.decode_paint). 'supports' and
+'seam' hold painted supports and seams in the same way (1 enforce, 2 block) and may be missing. Manifold does the
 solid geometry and reports which triangle every new one came from, which is how painted colours survive.
 """
 import json, math, time
@@ -18,6 +19,7 @@ MAX_PIECES = 100
 MAX_NODES = 3_000_000
 FINE = 0.12  # painted edges are followed down to triangles of this size
 SOLID = 'normal_part'
+FIELDS = ('trees', 'supports', 'seam')
 
 
 # ---- paint -------------------------------------------------------------------------------------
@@ -125,16 +127,34 @@ def plain(tree, own):
     return tree or own
 
 
-def inherit(v, f, rows, color):
+def turned_over(v, f, trees):
+    """Paint for the same triangles with their corners listed the other way round."""
+    rows = {n: t for n, t in trees.items() if not isinstance(t, tuple)}
+    cut = sorted(set(trees) - set(rows))
+    if cut:  # split triangles have no such form, so their paint is sampled again
+        paint = Paint({n: trees[n] for n in cut})
+        roots, theirs = np.array([paint.root[n] for n in cut]), v[f[cut]]
+        rows.update((n, t) for n, t in zip(cut, repaint(v[f[cut][:, ::-1]], lambda own, points: paint.at(roots[own], weights_in(points, theirs[own])))) if t)
+    return rows
+
+
+def turn_over(part):
+    """List every triangle the other way round, for a mirrored part."""
+    for field in FIELDS:
+        if part.get(field): part[field] = turned_over(part['v'], part['f'], part[field])
+    part['f'] = part['f'][:, ::-1]
+
+
+def inherit(v, f, rows, color, field='trees'):
     """Paint for the faces of a result. rows: [(first face, last face, part, its own face for each, tool)]."""
     trees = {}
     for first, last, part, origin, tool in rows:
         if tool or part is None: continue
-        base = 0 if part['color'] == color else part['color']
-        if not part['trees']:
+        base = 0 if field != 'trees' or part['color'] == color else part['color']
+        if not part.get(field):
             if base: trees.update(dict.fromkeys(range(first, last), base))
             continue
-        kept = part['trees']
+        kept = part[field]
         split = {i for i, t in kept.items() if isinstance(t, tuple)}
         redo = []
         for n, source in enumerate(origin.tolist(), first):
@@ -324,7 +344,7 @@ class Bench:
             part, origin, tool = self.sources.get(number, (None, None, True))
             rows.append((first, last, part, origin[faces[first:last]] if part is not None and not tool else None, tool))
         result = {**like, **values, 'v': v, 'f': f}
-        result['trees'] = inherit(v, f, rows, result['color']) if result['subtype'] == SOLID else {}
+        for field in FIELDS: result[field] = inherit(v, f, rows, result['color'], field) if result['subtype'] == SOLID else {}
         return result
 
 
@@ -612,8 +632,8 @@ def pieces(part):
 
 def subset(part, faces, name):
     used, compact = np.unique(part['f'][faces], return_inverse=True)
-    trees = {n: part['trees'][face] for n, face in enumerate(faces.tolist()) if face in part['trees']} if part['trees'] else {}
-    return {**part, 'name': name[:80], 'v': part['v'][used], 'f': compact.reshape(-1, 3), 'trees': trees}
+    paint = {k: {n: part[k][face] for n, face in enumerate(faces.tolist()) if face in part[k]} if part.get(k) else {} for k in FIELDS}
+    return {**part, 'name': name[:80], 'v': part['v'][used], 'f': compact.reshape(-1, 3), **paint}
 
 
 def split(bench, objects, job, **_):
@@ -643,7 +663,7 @@ def assemble(bench, objects, job, **_):
         for part in obj['parts']:
             name = obj['name'] if len(obj['parts']) == 1 else part['name']
             if part['subtype'] != SOLID or kind == SOLID: parts.append({**part, 'name': name})
-            else: parts.append({**part, 'name': name, 'subtype': kind, 'color': 0, 'trees': {}})
+            else: parts.append({**part, 'name': name, 'subtype': kind, 'color': 0, **{k: {} for k in FIELDS}})
     return [{'name': objects[0]['name'], 'parts': parts}]
 
 
@@ -675,7 +695,7 @@ def change(bench, objects, job, **_):
         if row.get('remove'): continue
         part = {**part, **{k: row[k] for k in ('name', 'settings') if k in row}}
         if 'subtype' in row and row['subtype'] != part['subtype']:
-            part.update(subtype=row['subtype'], color=parts_of(obj)[0]['color'] if row['subtype'] == SOLID else 0, trees={})
+            part.update(subtype=row['subtype'], color=parts_of(obj)[0]['color'] if row['subtype'] == SOLID else 0, **{k: {} for k in FIELDS})
             if row['subtype'] not in (SOLID, 'modifier_part'): part['settings'] = {}
         if 'color' in row and part['subtype'] in (SOLID, 'modifier_part'): part['color'] = row['color']
         if 'matrix' in row:
@@ -687,13 +707,13 @@ def change(bench, objects, job, **_):
     return [{'name': obj['name'], 'parts': parts}]
 
 
-def nearest_paint(part, solid, v, f):
+def nearest_paint(part, solid, v, f, field='trees'):
     """Paint of a simplified part, looked up on the surface it replaces."""
     corners = v[f]
     normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
     reach = float(np.ptp(v, 0).max()) * 0.02 + 0.5
-    paint = Paint({face: part['trees'].get(face, 0) for face in range(len(part['f']))})
+    paint = Paint({face: part[field].get(face, 0) for face in range(len(part['f']))})
 
     def lookup(own, points):
         face, near = np.full(len(points), -1), np.zeros((len(points), 3))
@@ -724,12 +744,12 @@ def simplify(bench, objects, job, **_):
         v, g = np.asarray(v, np.float64) + centre, np.asarray(g, np.int64)
         g = g[meshes.valid_faces(g)]
         if len(g) < 4: raise ModelError('Nothing would be left of this model. Keep more triangles.')
-        made = {**part, 'v': v, 'f': g, 'trees': {}}
-        if part['trees']:
+        made = {**part, 'v': v, 'f': g, **{k: {} for k in FIELDS}}
+        if any(part.get(k) for k in FIELDS):
             try: solid, _ = manifold(part['v'], part['f'])
             except m3.ManifoldError: solid = None
-            if solid is None: raise ModelError('The painted colors of this model cannot be kept. Repair it first, or erase the painting.')
-            made['trees'] = nearest_paint(part, solid, v, g)
+            if solid is None: raise ModelError('The painting on this model cannot be kept. Repair it first, or erase the painting.')
+            made.update((k, nearest_paint(part, solid, v, g, k)) for k in FIELDS if part.get(k))
         parts.append(made)
     return [{'name': obj['name'], 'parts': parts}]
 
@@ -742,14 +762,8 @@ def mirror(bench, objects, job, **_):
         for part in obj['parts']:
             v = part['v'].copy()
             v[:, axis] = low[axis] + high[axis] - v[:, axis]
-            f = part['f'][:, ::-1]
-            trees = {n: t for n, t in part['trees'].items() if not isinstance(t, tuple)}
-            cut = sorted(set(part['trees']) - set(trees))
-            if cut:  # split triangles have no mirrored form, so their colours are sampled again
-                paint = Paint({n: part['trees'][n] for n in cut})
-                roots, theirs = np.array([paint.root[n] for n in cut]), v[part['f'][cut]]
-                trees.update((n, t) for n, t in zip(cut, repaint(v[f[cut]], lambda own, points: paint.at(roots[own], weights_in(points, theirs[own])))) if t)
-            parts.append({**part, 'v': v, 'f': f, 'trees': trees})
+            parts.append({**part, 'v': v})
+            turn_over(parts[-1])
         results.append({'name': obj['name'], 'parts': parts})
     return results
 
@@ -766,15 +780,15 @@ def repair(bench, objects, job, report=None, **_):
                 continue
             v, f, origin, notes = mend(part['v'], part['f'])
             for k in total: total[k] += notes[k]
-            trees = {}
-            if part['trees']:
-                solid = {**part}
+            paint = {k: {} for k in FIELDS}
+            for field in FIELDS:
+                if not part.get(field): continue
                 for n, old in enumerate(origin.tolist()):
-                    if old < 0 or old not in part['trees']: continue
-                    mine, theirs, tree = v[f[n]], part['v'][part['f'][old]], part['trees'][old]
+                    if old < 0 or old not in part[field]: continue
+                    mine, theirs, tree = v[f[n]], part['v'][part['f'][old]], part[field][old]
                     by = next((k for k in range(3) if np.abs(mine - np.roll(theirs, -k, 0)).max() < 1e-2), None)
-                    if by is not None or not isinstance(tree, tuple): trees[n] = turn_tree(tree, by or 0)
-            parts.append({**part, 'v': v, 'f': f, 'trees': trees})
+                    if by is not None or not isinstance(tree, tuple): paint[field][n] = turn_tree(tree, by or 0)
+            parts.append({**part, 'v': v, 'f': f, **paint})
         results.append({'name': obj['name'], 'parts': parts})
     report.update(total)
     return results
@@ -800,11 +814,11 @@ def tidy(part):
     first, inverse = joined(v)
     f = inverse.reshape(-1)[part['f']]
     keep = meshes.valid_faces(f)
-    trees = part['trees']
-    if trees and not keep.all():
+    paint = {k: part.get(k) or {} for k in FIELDS}
+    if not keep.all():
         place = np.cumsum(keep) - 1
-        trees = {int(place[n]): t for n, t in trees.items() if keep[n]}
-    return {**part, 'v': v[first], 'f': f[keep].astype(np.uint32), 'trees': trees} if keep.any() else None
+        paint = {k: {int(place[n]): t for n, t in trees.items() if keep[n]} for k, trees in paint.items()}
+    return {**part, 'v': v[first], 'f': f[keep].astype(np.uint32), **paint} if keep.any() else None
 
 
 # ---- files -------------------------------------------------------------------------------------
@@ -835,25 +849,25 @@ def read_made(path):
     return objects
 
 
-def painting(parts):
-    """Painted colours in the form the page saves them, or None: (painting, every colour used)."""
-    if not any(p['trees'] for p in parts): return None
+def painting(parts, field='trees'):
+    """Painted colours, supports or seams in the form the page saves them, or None: (painting, every state used)."""
+    if not any(p.get(field) for p in parts): return None
     states = set()
     for part in parts:
         seen = {}
-        for tree in part['trees'].values(): seen[id(tree)] = tree
+        for tree in part.get(field, {}).values(): seen[id(tree)] = tree
         for tree in seen.values(): states |= meshes.tree_states(tree)
     palette = sorted(states - {0})
     if len(palette) > 32: raise ModelError('This model uses more than 32 colors')
     place, rows = {c: n for n, c in enumerate(palette, 1)}, {}
     for index, part in enumerate(parts):
-        if part['subtype'] != SOLID or not part['trees']: continue
+        if part['subtype'] != SOLID or not part.get(field): continue
         runs, trees, codes = [], {}, {}
-        for face, tree in sorted(part['trees'].items()):
+        for face, tree in sorted(part[field].items()):
             if isinstance(tree, tuple):
                 if id(tree) not in codes: codes[id(tree)] = meshes.encode_paint(meshes.map_tree(tree, place))
                 trees[str(face)] = codes[id(tree)]
             elif runs and runs[-3] + runs[-2] == face and runs[-1] == place[tree]: runs[-2] += 1
             else: runs += [face, 1, place[tree]]
         rows[str(index)] = {'runs': runs, 'trees': trees}
-    return {'palette': palette, 'parts': rows}, sorted({*palette, *(p['color'] for p in parts if p['subtype'] == SOLID)})
+    return {'palette': palette, 'parts': rows}, sorted({*palette, *(p['color'] for p in parts if p['subtype'] == SOLID and field == 'trees')})

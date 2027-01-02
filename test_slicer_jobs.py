@@ -179,6 +179,14 @@ class SlicerTests(unittest.TestCase):
         for name in ('../../x', '', 'A' * 32):
             with self.assertRaises(ValueError): self.slicer.save_paint(self.key, name, good)
 
+    def test_painted_supports_and_seam(self):
+        key, colours = 'a' * 32, 'b' * 32
+        self.slicer.save_paint(self.key, key, {'palette': [1, 2], 'parts': {'0': {'runs': [0, 1, 2], 'trees': {}}}}); self.slicer.save_paint(self.key, colours, {'palette': [1, 33], 'parts': {}})
+        self.run_slice(objects=[thing(supports=key), thing(x=80, seam=key)])
+        job = json.loads((self.folder / 'job.json').read_text()); self.assertEqual([(o.get('supports'), o.get('seam')) for o in job['objects']], [(key, None), (None, key)])
+        for bad in ({'supports': 'c' * 32}, {'seam': '../x'}, {'seam': 7}, {'supports': colours}):
+            with self.subTest(bad), self.assertRaises(ValueError): self.run_slice(objects=[thing(**bad)])
+
     def test_modelling_steps(self):
         plane = {'op': 'cut', 'axes': IDENTITY, 'at': [0, 0, 5], 'keep': {'upper': True, 'lower': True}}
         pin = {'type': 'dowel', 'style': 'prism', 'shape': 'circle', 'size': 5, 'depth': 5, 'gap': .2, 'deep_gap': .3, 'at': [0, 0, 5]}
@@ -236,7 +244,9 @@ class SlicerTests(unittest.TestCase):
         model = json.loads((self.folder / 'model.json').read_text()); model['objects'][0]['parts'][0]['part'] = 4; (self.folder / 'model.json').write_text(json.dumps(model))
         (self.folder / 'parts' / '4.json').write_text('{"0": "8"}'); store(1)
         data = self.slicer.part(self.key, '1', '0'); size = int.from_bytes(data[:4], 'little')
-        self.assertEqual(json.loads(data[4:4 + size]), {'vertices': 3, 'faces': 1, 'paint': {'0': '8'}}); self.assertEqual((size % 4, data[4 + size:]), (0, b'v' * 36 + b'f' * 12))
+        self.assertEqual(json.loads(data[4:4 + size]), {'vertices': 3, 'faces': 1, 'paint': {'0': '8'}, 'supports': {}, 'seam': {}}); self.assertEqual((size % 4, data[4 + size:]), (0, b'v' * 36 + b'f' * 12))
+        (self.folder / 'parts' / '4.marks.json').write_text('{"paint_supports": {"0": "4"}, "paint_fuzzy_skin": {"0": "4"}}')
+        data = self.slicer.part(self.key, '1', '0'); head = json.loads(data[4:4 + int.from_bytes(data[:4], 'little')]); self.assertEqual((head['supports'], head['seam'], 'paint_fuzzy_skin' in head), ({'0': '4'}, {}, False))
         for bad in (('1', '1'), ('1', '-1'), ('1', '../x'), ('9', '0')):
             with self.assertRaises(ValueError): self.slicer.part(self.key, *bad)
         store(900000)

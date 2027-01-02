@@ -413,7 +413,7 @@ class Slicer:
             swaps = record(item.get('colors') or {})
             if not all(k.isdecimal() for k in swaps): raise ValueError('Invalid object colours')
             if swaps: row['colors'] = {k: color(v) for k, v in swaps.items()}
-            if item.get('paint') is not None: self.paint(key, item['paint']); row['paint'] = item['paint']
+            self.painted(key, item, row)
             if own := self.part_settings(profile, item, source, base): row['parts'] = own
             rows.append(row)
         job = {'op': op}
@@ -571,7 +571,7 @@ class Slicer:
             row = {'id': source['id'], 'plate': item['sheet'], 'matrix': matrix, 'x': round(item['x'], 4), 'y': round(item['y'], 4), 'settings': {k: ','.join(v) if isinstance(v, list) else v for k, v in own.items()}, 'own': item.get('settings') or {}}
             if swaps: row['colors'] = swaps
             if parts := self.part_settings(profile, item, source, base): row['parts'] = parts
-            if item.get('paint') is not None: self.paint(key, item['paint']); row['paint'] = item['paint']
+            self.painted(key, item, row)
             objects.append(row)
         sheets = []
         for plate in plates:
@@ -701,7 +701,9 @@ class Slicer:
                     return int(shape[1]), source.read()
             vertices, v = array('v.npy', '<f4')
             faces, f = array('f.npy', '<u4')
-        header = json.dumps({'vertices': vertices, 'faces': faces, 'paint': self.read(folder / 'parts' / ('%d.json' % name)) or {}}).encode()
+        marks = self.read(folder / 'parts' / ('%d.marks.json' % name)) or {}
+        header = json.dumps({'vertices': vertices, 'faces': faces, 'paint': self.read(folder / 'parts' / ('%d.json' % name)) or {}, 'supports': marks.get('paint_supports') or {},
+                             'seam': marks.get('paint_seam') or {}, **({'mirrored': True} if rows[int(index)].get('mirrored') else {})}).encode()
         header += b' ' * (-len(header) % 4)
         return len(header).to_bytes(4, 'little') + header + v + f
 
@@ -714,10 +716,19 @@ class Slicer:
         if value is None: raise ValueError('The painting on this model was not saved')
         return value
 
+    def painted(self, key, item, row):
+        """Copy an object's painted colours, supports and seam into a job."""
+        for name in ('paint', 'supports', 'seam'):
+            if item.get(name) is None: continue
+            value = self.paint(key, item[name])
+            if name != 'paint' and not set(value['palette']) <= {1, 2}: raise ValueError('Invalid painting')
+            row[name] = item[name]
+
     def save_paint(self, key, name, data, keep=()):
         """Painting of one object: {'palette': [colour, ...], 'parts': {part: {'runs': [first face, count, state, ...], 'trees': {face: code}}}}.
 
-        A state is a place in the palette, counted from 1. Codes are OrcaSlicer's own for split triangles.
+        A state is a place in the palette, counted from 1. Painted supports and seams are stored alike, with 1 to enforce and 2 to block
+        in place of colours. Codes are OrcaSlicer's own for split triangles.
         """
         path = self.paint_file(key, name)
         whole = lambda v, low, high: type(v) is int and low <= v <= high
@@ -792,7 +803,7 @@ class Slicer:
             if not isinstance(swaps, dict) or not all(k.isdecimal() and type(v) is int and 1 <= v <= LAST_COLOR for k, v in swaps.items()): raise ValueError('Invalid object colours')
             if swaps: row['colors'] = swaps
             if parts := self.part_settings(profile, item, source, base): row['parts'] = parts
-            if item.get('paint') is not None: row['paint'] = item['paint']
+            self.painted(key, item, row)
             objects.append(row)
         if not objects: raise ValueError('Choose at least one object to slice')
         needed = set()
